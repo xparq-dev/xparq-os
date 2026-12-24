@@ -46,12 +46,7 @@ impl InputDriver for Ps2Keyboard {
             device_type: InputDeviceType::Keyboard,
             capabilities: InputCapabilities::default(),
             max_events: 0,
-            supported_event_types: {
-                let mut types = arrayvec::ArrayVec::new();
-                types.push(InputEventKind::KeyDown);
-                types.push(InputEventKind::KeyUp);
-                types
-            },
+            supported_event_types: arrayvec::ArrayVec::new(),
         }
     }
 

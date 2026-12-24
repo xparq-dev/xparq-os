@@ -12,13 +12,11 @@ use crate::connectivity::{
 };
 use spin::Mutex;
 
-pub struct E1000Driver {
-    enabled: bool,
-}
+pub struct E1000Driver;
 
 impl E1000Driver {
     pub const fn new() -> Self {
-        Self { enabled: false }
+        Self
     }
 }
 
@@ -59,8 +57,7 @@ impl ConnectivityDriver for E1000Driver {
     }
 
     fn disconnect(&mut self) -> Result<(), ConnectivityError> {
-        self.enabled = false;
-        Ok(())
+        Err(ConnectivityError::Unsupported)
     }
 
     fn send(&mut self, _data: &[u8]) -> Result<usize, ConnectivityError> {
@@ -71,15 +68,13 @@ impl ConnectivityDriver for E1000Driver {
         Err(ConnectivityError::Unsupported)
     }
 
-    fn set_enabled(&mut self, enabled: bool) -> Result<(), ConnectivityError> {
-        // Record the request so `is_enabled` reflects it, but no device is
-        // actually enabled; `is_connected` stays false.
-        self.enabled = enabled;
-        Ok(())
+    fn set_enabled(&mut self, _enabled: bool) -> Result<(), ConnectivityError> {
+        // No device exists on this stub; do not pretend enabling worked.
+        Err(ConnectivityError::Unsupported)
     }
 
     fn is_enabled(&self) -> bool {
-        self.enabled
+        false
     }
 }
 

@@ -47,13 +47,7 @@ impl InputDriver for Ps2Mouse {
             device_type: InputDeviceType::Mouse,
             capabilities: InputCapabilities::default(),
             max_events: 0,
-            supported_event_types: {
-                let mut types = arrayvec::ArrayVec::new();
-                types.push(InputEventKind::MouseMove);
-                types.push(InputEventKind::MouseDown);
-                types.push(InputEventKind::MouseUp);
-                types
-            },
+            supported_event_types: arrayvec::ArrayVec::new(),
         }
     }
 
