@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate1-linux:
+    name: Gate 1 build + test + QEMU boot (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install NASM and QEMU
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends nasm qemu-system-x86
+
+      # rustup reads rust-toolchain.toml (pinned channel, llvm-tools,
+      # x86_64/aarch64-unknown-none targets) on first cargo invocation.
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup show
+          rustup target list --installed
+
+      - name: Cache cargo registry and target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Run Gate 1 CI script
+        run: ./tools/ci-linux.sh
+
+      - name: Upload serial boot log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate1-serial-log
+          path: build/x86-64/boot.gate1.log
+          if-no-files-found: ignore
