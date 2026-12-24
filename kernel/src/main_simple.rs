@@ -102,8 +102,10 @@ unsafe fn serial_init() {
     outb(base + 4, 0x0B);
 }
 
-// AArch64 serial stubs (Gate 1.5): no PL011/console backend yet, so output
-// is dropped. `inb` reports TX-ready (0x20) so `uart_putc` never spins
+// AArch64 serial stubs for the x86-shaped uart_puts path below: output
+// is dropped. The real PL011 early console lives in hal::arm64::uart and
+// is used only by the AArch64 early-boot marker path (unit A1); routing
+// kernel_main's console to it is a later unit. `inb` reports TX-ready (0x20) so `uart_putc` never spins
 // waiting for a UART that does not exist.
 #[cfg(target_arch = "aarch64")]
 unsafe fn inb(_port: u16) -> u8 {
@@ -314,7 +316,7 @@ pub extern "C" fn kernel_main() -> ! {
         #[cfg(target_arch = "x86_64")]
         uart_puts(b"[XPARQ OS] Booting on x86_64...\n");
         #[cfg(target_arch = "aarch64")]
-        uart_puts(b"[XPARQ OS] Booting on aarch64 (stub HAL, not bootable yet)...\n");
+        uart_puts(b"[XPARQ OS] Booting on aarch64 (unreachable: early boot parks after BOOT_OK)...\n");
 
         // Initialize Virtual Memory (Phase 7)
         uart_puts(b"[DEBUG] Calling memory::init()\n");
@@ -544,6 +546,73 @@ pub unsafe extern "C" fn _start() -> ! {
 #[no_mangle]
 #[link_section = ".bss.stack"]
 static mut STACK: [u8; 16384] = [0; 16384];
+
+// ─── AArch64 Boot Entry (Gate 1.5, unit A1: boot smoke only) ────────────
+//
+// QEMU virt `-kernel <ELF>` entry contract: MMU off, stack undefined,
+// x0 = 0 (the DTB-in-x0 contract is the Linux Image protocol, not ELF
+// boot; x0 is still captured and printed so a future protocol switch is
+// visible in the marker). This path deliberately does NOT enter `kernel_main`: that
+// flow assumes x86 serial/VBE/APIC/ECAM and a frame allocator at an
+// address that is not QEMU virt RAM, and HAL init reports Unsupported
+// on ARM64. Instead: set up the boot stack, clear BSS, print the boot
+// marker over the PL011, then park. VBAR/GIC/timer/MMU are later units.
+#[cfg(target_arch = "aarch64")]
+#[no_mangle]
+#[link_section = ".text.entry"]
+#[unsafe(naked)]
+pub unsafe extern "C" fn _start() -> ! {
+    // SAFETY: naked entry asm; no Rust frame exists yet. It only touches
+    // registers, the linker-defined boot stack (__stack_top, outside
+    // .bss), and zeroes [__bss_start, __bss_end) which the linker script
+    // 8-byte aligns for the 8-byte stores. x19/x20 preserve the DTB
+    // pointer (x0) and CurrentEL across setup; DAIF is fully masked so
+    // no interrupt can vector before a VBAR exists.
+    core::arch::naked_asm!(
+        "mov x19, x0",                 // preserve x0 (DTB ptr under Image protocol)
+        "mrs x20, CurrentEL",          // exception level in bits [3:2]
+        "lsr x20, x20, #2",
+        "and x20, x20, #3",
+        "msr daifset, #0xf",           // mask D/A/I/F
+        "adrp x1, __stack_top",
+        "add x1, x1, :lo12:__stack_top",
+        "mov sp, x1",
+        "adrp x1, __bss_start",
+        "add x1, x1, :lo12:__bss_start",
+        "adrp x2, __bss_end",
+        "add x2, x2, :lo12:__bss_end",
+        "1:",
+        "cmp x1, x2",
+        "b.hs 2f",
+        "str xzr, [x1], #8",
+        "b 1b",
+        "2:",
+        "mov x0, x19",                 // arg0: entry x0
+        "mov x1, x20",                 // arg1: CurrentEL
+        "bl {early_boot}",
+        "3:",                          // early_boot never returns; park
+        "wfi",
+        "b 3b",
+        early_boot = sym aarch64_early_boot,
+    );
+}
+
+/// AArch64 early boot: print the boot-smoke marker, then park forever.
+///
+/// Proves only: entry reached, stack/BSS set up, PL011 TX works on QEMU
+/// virt. No VBAR/GIC/timer/MMU, no `memory::init()`, no `kernel_main`.
+#[cfg(target_arch = "aarch64")]
+extern "C" fn aarch64_early_boot(dtb_ptr: u64, current_el: u64) -> ! {
+    hal::arm64::uart::init();
+    hal::arm64::uart::write_bytes(b"XPARQ_ARM:BOOT_OK CurrentEL=");
+    hal::arm64::uart::write_digit(current_el);
+    hal::arm64::uart::write_bytes(b" x0=");
+    hal::arm64::uart::write_hex_u64(dtb_ptr);
+    hal::arm64::uart::write_bytes(b"\n");
+    loop {
+        crate::arch::halt(); // wfi; DAIF masked, so this parks
+    }
+}
 
 // Global allocator placeholder
 #[global_allocator]

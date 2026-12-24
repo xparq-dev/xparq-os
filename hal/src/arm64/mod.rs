@@ -1,19 +1,23 @@
 // XPARQ OS - ARM64 HAL
 //
-// Gate 1.5 compile-gap status: this module mirrors the x86_64 HAL surface
+// Gate 1.5 status (unit A1): this module mirrors the x86_64 HAL surface
 // (same module/static names) so the kernel type-checks for
-// aarch64-unknown-none, but every device-facing piece is a clearly-marked
-// stub — no GIC, architected timer, VBAR vectors, translation tables,
-// framebuffer, input, storage, or NIC driver exists yet, and ARM64 does
-// not boot. `init_arch_specific` therefore reports `Unsupported` instead of
-// pretending the platform came up; the kernel's HAL-init failure path is
-// the honest outcome until real drivers land.
+// aarch64-unknown-none. The only real device code is the early-boot
+// PL011 transmit path (`board` + `uart`), which proves the ARM64 boot
+// smoke marker on QEMU virt. Everything else is a clearly-marked stub —
+// no GIC, architected timer, VBAR vectors, translation tables,
+// framebuffer, input, storage, or NIC driver exists yet.
+// `init_arch_specific` therefore still reports `Unsupported` instead of
+// pretending the platform came up; the ARM64 early-boot path parks after
+// its marker and never reaches `kernel_main` until real drivers land.
 
 use crate::HalError;
 use spin::Mutex;
 
 pub mod acpi;
 pub mod apic;
+pub mod board;
+pub mod uart;
 pub mod display;
 pub mod e1000;
 pub mod gdt;

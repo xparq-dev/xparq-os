@@ -53,9 +53,9 @@ pub fn disable_interrupts() {
 
 /// Enable interrupts on this CPU (x86 `sti` / AArch64 DAIF.I clear).
 /// On aarch64 this is only safe once a VBAR_EL1 vector table exists.
-/// There is no aarch64 entry point yet, so no ARM64 path reaches this;
-/// note memory::init() runs before HAL init in kernel_main, so do not
-/// rely on HAL-init failure to keep interrupts masked on ARM64.
+/// The aarch64 early-boot path parks with DAIF masked and never reaches
+/// this; note memory::init() runs before HAL init in kernel_main, so do
+/// not rely on HAL-init failure to keep interrupts masked on ARM64.
 #[inline(always)]
 pub fn enable_interrupts() {
     unsafe {
