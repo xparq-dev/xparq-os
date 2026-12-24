@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# XPARQ OS Linux CI runner (Gate 1.5): check + host tests + build + QEMU boot.
+# XPARQ OS Linux CI runner (Gate 1.5): check + host tests + build + QEMU boot
+# (x86_64 gate1 scenario, then aarch64 QEMU virt boot smoke, unit A1).
 # Linux equivalent of the gate1 scenario in tools/build-x86_64.ps1.
 # Exit codes: 0 success, 1 dependency/build/layout failure,
 #             2 boot timeout, 3 boot failure or early QEMU exit.
@@ -38,7 +39,7 @@ fail() { printf '[CI][ERROR] %s\n' "$1" >&2; exit 1; }
 cd "$PROJECT_ROOT"
 
 stage "Checking dependencies"
-for cmd in cargo rustc nasm qemu-system-x86_64 python3; do
+for cmd in cargo rustc nasm qemu-system-x86_64 qemu-system-aarch64 python3; do
     command -v "$cmd" >/dev/null 2>&1 || fail "$cmd was not found in PATH."
 done
 # llvm-objcopy ships with the pinned toolchain (llvm-tools component).
@@ -56,6 +57,7 @@ rustc --version
 cargo --version
 nasm -v
 qemu-system-x86_64 --version | head -n 1
+qemu-system-aarch64 --version | head -n 1
 
 stage "Type-checking kernel/HAL/init with static_mut_refs denied"
 RUSTFLAGS="-Dstatic_mut_refs" cargo check --locked --release --target "$TARGET" \
@@ -63,9 +65,36 @@ RUSTFLAGS="-Dstatic_mut_refs" cargo check --locked --release --target "$TARGET" 
 RUSTFLAGS="-Dstatic_mut_refs" cargo check --locked --release --target "$TARGET" \
     -p init --features gate1-test
 
-stage "Type-checking kernel/HAL for aarch64 (compile gate; ARM64 does not boot yet)"
+stage "Type-checking kernel/HAL for aarch64 (compile gate)"
 RUSTFLAGS="-Dstatic_mut_refs" cargo check --locked --release \
     --target aarch64-unknown-none -p xparq-kernel -p xparq-hal
+
+stage "Building aarch64 kernel (real link; entry must be in QEMU virt RAM)"
+ARM_BUILD_DIR="$PROJECT_ROOT/build/aarch64"
+mkdir -p "$ARM_BUILD_DIR"
+cargo build --locked --release --target aarch64-unknown-none -p xparq-kernel \
+    2>&1 | tee "$ARM_BUILD_DIR/build.log"
+if grep -q "cannot find entry symbol" "$ARM_BUILD_DIR/build.log"; then
+    fail "aarch64 link has no _start entry symbol."
+fi
+ARM_KERNEL_ELF="$PROJECT_ROOT/target/aarch64-unknown-none/release/xparq_kernel"
+[ -f "$ARM_KERNEL_ELF" ] || fail "aarch64 kernel ELF not found: $ARM_KERNEL_ELF"
+python3 - "$ARM_KERNEL_ELF" <<'PYEOF'
+import struct
+import sys
+from pathlib import Path
+
+elf = Path(sys.argv[1]).read_bytes()
+if elf[:4] != b"\x7fELF" or elf[4] != 2:
+    print("[CI][ERROR] aarch64 kernel is not a 64-bit ELF.", file=sys.stderr)
+    sys.exit(1)
+entry = struct.unpack_from("<Q", elf, 24)[0]
+print(f"aarch64 ELF entry point: {entry:#x}")
+if entry < 0x40000000:
+    print("[CI][ERROR] aarch64 entry is below QEMU virt RAM base 0x40000000.",
+          file=sys.stderr)
+    sys.exit(1)
+PYEOF
 
 stage "Running host tests (MBR/FAT32 parsers)"
 cargo test --locked -p xparq-hal --lib
@@ -211,4 +240,64 @@ case "$result" in
     2) printf '[CI][ERROR] Boot timed out after %ss before all gate1 markers.\n' "$TIMEOUT_SECONDS" >&2 ;;
     3) printf '[CI][ERROR] Boot failed before all gate1 markers.\n' >&2 ;;
 esac
-exit "$result"
+[ "$result" -eq 0 ] || exit "$result"
+
+# --- AArch64 boot smoke (Gate 1.5, unit A1) ---
+# Proves only: entry reached, PL011 marker printed once, CPU parks.
+# No VBAR/GIC/timer/MMU yet; kernel_main is not entered on ARM64.
+stage "Booting aarch64 in QEMU virt (BOOT_OK marker, timeout 10s)"
+ARM_SERIAL_LOG="$ARM_BUILD_DIR/boot.arm.log"
+rm -f "$ARM_SERIAL_LOG"
+qemu-system-aarch64 \
+    -machine virt \
+    -cpu cortex-a72 \
+    -m 512M \
+    -nographic \
+    -kernel "$ARM_KERNEL_ELF" >"$ARM_SERIAL_LOG" 2>&1 &
+QEMU_PID=$!
+trap 'kill "$QEMU_PID" 2>/dev/null || true' EXIT
+
+arm_result=2
+deadline=$((SECONDS + 10))
+while [ "$SECONDS" -lt "$deadline" ]; do
+    if [ -f "$ARM_SERIAL_LOG" ] && grep -qF "XPARQ_ARM:BOOT_OK" "$ARM_SERIAL_LOG"; then
+        arm_result=0
+        break
+    fi
+    if ! kill -0 "$QEMU_PID" 2>/dev/null; then
+        arm_result=3
+        break
+    fi
+    sleep 0.2
+done
+
+# A fault/reboot loop would print the marker repeatedly; give it a
+# moment, then require exactly one marker and a still-parked QEMU.
+if [ "$arm_result" -eq 0 ]; then
+    sleep 1
+    marker_count="$(grep -cF "XPARQ_ARM:BOOT_OK" "$ARM_SERIAL_LOG" || true)"
+    if [ "$marker_count" -ne 1 ]; then
+        printf '[CI][ERROR] Expected exactly one BOOT_OK marker; got %s.\n' \
+            "$marker_count" >&2
+        arm_result=3
+    fi
+    if ! kill -0 "$QEMU_PID" 2>/dev/null; then
+        printf '[CI][ERROR] QEMU exited after BOOT_OK instead of parking.\n' >&2
+        arm_result=3
+    fi
+fi
+
+kill "$QEMU_PID" 2>/dev/null || true
+wait "$QEMU_PID" 2>/dev/null || true
+trap - EXIT
+
+echo "--- aarch64 serial log ($ARM_SERIAL_LOG) ---"
+cat "$ARM_SERIAL_LOG" 2>/dev/null || echo "(no serial output)"
+echo "--- end aarch64 serial log ---"
+
+case "$arm_result" in
+    0) stage "PASS: aarch64 boot smoke (XPARQ_ARM:BOOT_OK, parked)" ;;
+    2) printf '[CI][ERROR] aarch64 boot timed out after 10s before BOOT_OK.\n' >&2 ;;
+    3) printf '[CI][ERROR] aarch64 boot failed before/without a clean BOOT_OK.\n' >&2 ;;
+esac
+exit "$arm_result"

@@ -24,7 +24,7 @@ jobs:
       - name: Install NASM and QEMU
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends nasm qemu-system-x86
+          sudo apt-get install -y --no-install-recommends nasm qemu-system-x86 qemu-system-arm
 
       # rustup reads rust-toolchain.toml (pinned channel, llvm-tools,
       # x86_64/aarch64-unknown-none targets) on first cargo invocation.
@@ -53,4 +53,12 @@ jobs:
         with:
           name: gate1-serial-log
           path: build/x86-64/boot.gate1.log
+          if-no-files-found: ignore
+
+      - name: Upload aarch64 serial boot log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm64-serial-log
+          path: build/aarch64/boot.arm.log
           if-no-files-found: ignore
