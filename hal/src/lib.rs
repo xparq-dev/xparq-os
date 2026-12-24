@@ -13,15 +13,18 @@ use alloc::boxed::Box;
 // Simple println macro for no_std debugging
 #[macro_export]
 macro_rules! println {
-    ($($arg:tt)*) => {
-        // Just log it using x86_64 outb for debugging
-        // Hardcoded string to avoid alloc::format! for now
+    ($($arg:tt)*) => {{
+        // Just log it using x86_64 outb for debugging.
+        // Hardcoded string to avoid alloc::format! for now.
+        // The port-I/O asm is x86-only; on other architectures this is a no-op
+        // until a real console backend exists (previously this broke aarch64 builds).
+        #[cfg(target_arch = "x86_64")]
         unsafe {
             for b in b"[hal println] something happened...\n" {
                 core::arch::asm!("out dx, al", in("dx") 0x3F8u16, in("al") *b, options(nomem, nostack, preserves_flags));
             }
         }
-    };
+    }};
 }
 
 /// HAL errors
@@ -640,11 +643,16 @@ fn panic(info: &PanicInfo) -> ! {
     let mut msg = arrayvec::ArrayString::<256>::new();
     use core::fmt::Write;
     let _ = write!(&mut msg, "HAL PANIC: {}\n", info);
+    // Serial output is x86 port I/O; other architectures just halt below
+    // until a real console backend exists.
+    #[cfg(target_arch = "x86_64")]
     unsafe {
         for b in msg.as_bytes() {
             core::arch::asm!("out dx, al", in("dx") 0x03F8u16, in("al") *b);
         }
     }
+    #[cfg(not(target_arch = "x86_64"))]
+    let _ = &msg;
     loop {
         core::hint::spin_loop();
     }
