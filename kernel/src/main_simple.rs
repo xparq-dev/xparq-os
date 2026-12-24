@@ -547,7 +547,7 @@ pub unsafe extern "C" fn _start() -> ! {
 #[link_section = ".bss.stack"]
 static mut STACK: [u8; 16384] = [0; 16384];
 
-// ─── AArch64 Boot Entry (Gate 1.5, unit A1: boot smoke only) ────────────
+// ─── AArch64 Boot Entry (Gate 1.5, units A1+A2: boot smoke + VBAR) ───
 //
 // QEMU virt `-kernel <ELF>` entry contract: MMU off, stack undefined,
 // x0 = 0 (the DTB-in-x0 contract is the Linux Image protocol, not ELF
@@ -556,7 +556,7 @@ static mut STACK: [u8; 16384] = [0; 16384];
 // flow assumes x86 serial/VBE/APIC/ECAM and a frame allocator at an
 // address that is not QEMU virt RAM, and HAL init reports Unsupported
 // on ARM64. Instead: set up the boot stack, clear BSS, print the boot
-// marker over the PL011, then park. VBAR/GIC/timer/MMU are later units.
+// markers over the PL011, then park. GIC/timer/MMU are later units.
 #[cfg(target_arch = "aarch64")]
 #[no_mangle]
 #[link_section = ".text.entry"]
@@ -599,18 +599,26 @@ pub unsafe extern "C" fn _start() -> ! {
     );
 }
 
-/// AArch64 early boot: print the boot-smoke marker, then park forever.
+/// AArch64 early boot: install VBAR_EL1, print the boot-smoke marker,
+/// prove the vectors with a deliberate `brk`, then park forever.
 ///
-/// Proves only: entry reached, stack/BSS set up, PL011 TX works on QEMU
-/// virt. No VBAR/GIC/timer/MMU, no `memory::init()`, no `kernel_main`.
+/// Proves only: entry reached, stack/BSS set up, PL011 TX works, and a
+/// synchronous EL1 exception vectors through VBAR_EL1 and returns, on
+/// QEMU virt. No GIC/timer/MMU/EL0, no `memory::init()`, no
+/// `kernel_main`.
 #[cfg(target_arch = "aarch64")]
 extern "C" fn aarch64_early_boot(dtb_ptr: u64, current_el: u64) -> ! {
     hal::arm64::uart::init();
+    // Install vectors before the marker/brk: DAIF is masked, and sync
+    // exceptions are unmaskable, so from here any fault is diagnosed
+    // by the handler instead of vectoring into uninitialised memory.
+    hal::arm64::exceptions::install();
     hal::arm64::uart::write_bytes(b"XPARQ_ARM:BOOT_OK CurrentEL=");
     hal::arm64::uart::write_digit(current_el);
     hal::arm64::uart::write_bytes(b" x0=");
     hal::arm64::uart::write_hex_u64(dtb_ptr);
     hal::arm64::uart::write_bytes(b"\n");
+    hal::arm64::exceptions::trigger_brk();
     loop {
         crate::arch::halt(); // wfi; DAIF masked, so this parks
     }

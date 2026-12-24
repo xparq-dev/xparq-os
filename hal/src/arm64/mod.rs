@@ -1,11 +1,12 @@
 // XPARQ OS - ARM64 HAL
 //
-// Gate 1.5 status (unit A1): this module mirrors the x86_64 HAL surface
-// (same module/static names) so the kernel type-checks for
+// Gate 1.5 status (units A1+A2): this module mirrors the x86_64 HAL
+// surface (same module/static names) so the kernel type-checks for
 // aarch64-unknown-none. The only real device code is the early-boot
-// PL011 transmit path (`board` + `uart`), which proves the ARM64 boot
-// smoke marker on QEMU virt. Everything else is a clearly-marked stub —
-// no GIC, architected timer, VBAR vectors, translation tables,
+// PL011 transmit path (`board` + `uart`) and the EL1 exception vectors
+// (`exceptions`: VBAR_EL1 + deliberate `brk` proof), which prove the
+// ARM64 boot-smoke and VBAR markers on QEMU virt. Everything else is a
+// clearly-marked stub — no GIC, architected timer, translation tables,
 // framebuffer, input, storage, or NIC driver exists yet.
 // `init_arch_specific` therefore still reports `Unsupported` instead of
 // pretending the platform came up; the ARM64 early-boot path parks after
@@ -17,6 +18,7 @@ use spin::Mutex;
 pub mod acpi;
 pub mod apic;
 pub mod board;
+pub mod exceptions;
 pub mod uart;
 pub mod display;
 pub mod e1000;
@@ -50,7 +52,7 @@ pub fn gate1_input_ready() -> bool {
     false
 }
 
-/// Stub: ARM64 platform init is not implemented (no GIC/timer/VBAR/MMU or
+/// Stub: ARM64 platform init is not implemented (no GIC/timer/MMU or
 /// device drivers), so this fails honestly rather than reporting success.
 pub fn init_arch_specific() -> Result<(), HalError> {
     Err(HalError::Unsupported)
