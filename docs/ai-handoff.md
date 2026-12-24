@@ -14,16 +14,22 @@ This document is a short, machine-readable handoff for the next AI agent or team
   scenario re-verified on Linux 2026-12-24 (`XPARQ_TEST:GATE1_PASS`).
 - **Phase 1/2 are NOT complete** by their written criteria (audit 2026-12-24:
   Phase 1 ~60%, Phase 2 ~25%, Phase 3 ~12%). README checkmarks were corrected.
-- **ARM64 kernel compiles, does not boot** (Gate 1.5, 2026-12-24): kernel+HAL
-  pass `cargo check --target aarch64-unknown-none` via the `hal::arch` surface
-  with honest ARM64 stubs (Unsupported/no-op). There is no aarch64 `_start`,
-  linker script, PL011, VBAR, GIC, timer, or MMU yet. Do not claim ARM64
-  support until a QEMU virt boot marker passes in CI.
+- **ARM64 boot smoke passes on QEMU virt; nothing more** (Gate 1.5 unit A1,
+  2026-12-24): per-arch linker script (`kernel/linker-aarch64.ld`, entry
+  `0x40080000`), aarch64 `_start` (DAIF masked, boot stack, BSS clear), and
+  a PL011 early console (`hal::arm64::{board,uart}`) print
+  `XPARQ_ARM:BOOT_OK CurrentEL=1 x0=0x0000000000000000` once, then park;
+  CI asserts this. Still no VBAR/GIC/timer/MMU, `kernel_main` is not
+  entered on ARM64, HAL init still reports `Unsupported`, the rest of the
+  ARM64 HAL surface is honest stubs, and ELF boot passes x0=0 (DTB pointer
+  needs the Linux Image protocol). Do not claim ARM64 support beyond the
+  boot-smoke marker.
 - The authoritative kernel entrypoint is `kernel/src/main_simple.rs`; the canonical
   x86-64 boot sector is `bootloader/x86_64/src/boot.asm` (NASM), not the Rust
   bootloader crate. `tools/build-x86_64.ps1` is the canonical Windows runner;
   `tools/ci-linux.sh` is the canonical Linux/CI runner (check + host tests +
-  aarch64 compile gate + disk image + QEMU gate1 markers), run by
+  aarch64 build/entry check + disk image + QEMU gate1 markers + aarch64
+  QEMU virt BOOT_OK smoke), run by
   `.github/workflows/ci.yml` on push/PR. Other `tools/*.sh` are legacy.
 - `x86_64` runtime uses `build/x86-64/disk.img`.
 - Toolchain is pinned in `rust-toolchain.toml`; `Cargo.lock` is committed. Use
@@ -58,8 +64,9 @@ This document is a short, machine-readable handoff for the next AI agent or team
 1. ~~Linux/CI canonical build+boot command~~ Done 2026-12-24 (`tools/ci-linux.sh`
    + GitHub Actions workflow; local run green to `GATE1_PASS`).
 2. ~~Archive unreachable dead code~~ Done 2026-12-24 (`experiments/archive/`).
-3. ARM64 boot smoke units: entry+linker+PL011 marker on QEMU virt, then
-   VBAR/GIC/timer/MMU/svc — each a small verified unit with serial markers in CI.
+3. ~~A1 ARM64 boot smoke: entry+linker+PL011 marker on QEMU virt in CI~~
+   Done 2026-12-24 (`811032b`, `e0d4743`). Next A2 VBAR/exception vectors,
+   then GIC/timer/MMU/svc — each a small verified unit with serial markers in CI.
 4. Retire obsolete phase criteria (GN/Fuchsia fork) and decide FIDL keep-or-cut.
 5. Then: privilege-frame-compatible preemptive context switch (generic Ring 3
    preemption is not yet enabled), then Gate 2 demonstrator.

@@ -76,10 +76,11 @@ commit+push each unit; escalate only product-direction/license/spending forks.
 | ARM64 compile-gap (`hal::arch` + honest stubs + kernel asm cfg-gate) | `826b84d`, `cd97877` | aarch64 kernel check errors 67 -> 20 -> 0; `ci-linux.sh` green at both commits; x86 warning delta 0 (kernel 194 / HAL 102); ARM64 still does not boot (no entry/linker/PL011/VBAR/GIC/timer/MMU) | pass-with-notes (stub honesty findings fixed in the following unit; stale docs fixed) |
 
 | Stub-honesty fixes + aarch64 CI gate + docs/standing authorization | `60c8b3d`, `b33d017`, `4e94ca8` | `ci-linux.sh` green including aarch64 compile gate; hosted Actions run `51617274424` success | pass-with-notes (independent audit) |
+| A1 ARM64 boot smoke (per-arch linker script + `_start` + PL011 marker + CI aarch64 build/QEMU virt smoke) | `811032b`, `e0d4743` | aarch64 release build links, ELF entry `0x40080000`; QEMU virt cortex-a72/512M prints `XPARQ_ARM:BOOT_OK CurrentEL=1 x0=0x0000000000000000` exactly once and parks; `ci-linux.sh` green end-to-end (x86 `GATE1_PASS` unchanged); warning delta 0 (x86 kernel 194/HAL 102, aarch64 kernel 184/HAL 41). ARM64 boot smoke passes on QEMU virt only — still no VBAR/GIC/timer/MMU, `kernel_main` is not entered, HAL init still `Unsupported`, and ELF boot passes x0=0 (no DTB pointer yet) | pending independent audit |
 
-Next units (architect note 2026-12-24): A1 ARM64 boot smoke (entry + linker
-script per arch + PL011 marker on QEMU virt + CI aarch64 build), then
-VBAR/GIC/timer/MMU/svc; retire GN/Fuchsia-fork criteria; FIDL keep-or-cut.
+Next units (architect note 2026-12-24): A2 VBAR/exception vectors, then
+GIC/timer/MMU/svc; retire GN/Fuchsia-fork criteria; FIDL keep-or-cut.
+(A1 ARM64 boot smoke done 2026-12-24, see table row above.)
 
 ## Verification Snapshot (2026-08-11)
 
