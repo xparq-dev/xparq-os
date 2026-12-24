@@ -63,6 +63,10 @@ RUSTFLAGS="-Dstatic_mut_refs" cargo check --locked --release --target "$TARGET" 
 RUSTFLAGS="-Dstatic_mut_refs" cargo check --locked --release --target "$TARGET" \
     -p init --features gate1-test
 
+stage "Type-checking kernel/HAL for aarch64 (compile gate; ARM64 does not boot yet)"
+RUSTFLAGS="-Dstatic_mut_refs" cargo check --locked --release \
+    --target aarch64-unknown-none -p xparq-kernel -p xparq-hal
+
 stage "Running host tests (MBR/FAT32 parsers)"
 cargo test --locked -p xparq-hal --lib
 
