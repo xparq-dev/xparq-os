@@ -72,8 +72,10 @@ commit+push each unit; escalate only product-direction/license/spending forks.
 
 | Unit | Commits | Evidence | Independent audit verdict |
 |---|---|---|---|
-| Linux CI runner + GitHub Actions workflow | `2486cd2` | `tools/ci-linux.sh` green locally to `XPARQ_TEST:GATE1_PASS` (check `-Dstatic_mut_refs`, host tests 3/3, disk layout = PowerShell runner, 7/7 markers); YAML parsed. GitHub Actions run conclusion not yet verified (public API rate-limited at audit time) — do not claim hosted CI green until the run is checked | pass-with-notes (scope 2 files; notes: hosted run unverified, stale docs since fixed) |
+| Linux CI runner + GitHub Actions workflow | `2486cd2` | `tools/ci-linux.sh` green locally to `XPARQ_TEST:GATE1_PASS` (check `-Dstatic_mut_refs`, host tests 3/3, disk layout = PowerShell runner, 7/7 markers); YAML parsed. Hosted GitHub Actions verified green 2026-12-24: runs for `2486cd2`, `826b84d`, `cd97877`, `4e94ca8` all `completed/success` (e.g. https://github.com/xparq-dev/xparq-os/actions/runs/51614651397) | pass-with-notes (scope 2 files; stale docs since fixed) |
 | ARM64 compile-gap (`hal::arch` + honest stubs + kernel asm cfg-gate) | `826b84d`, `cd97877` | aarch64 kernel check errors 67 -> 20 -> 0; `ci-linux.sh` green at both commits; x86 warning delta 0 (kernel 194 / HAL 102); ARM64 still does not boot (no entry/linker/PL011/VBAR/GIC/timer/MMU) | pass-with-notes (stub honesty findings fixed in the following unit; stale docs fixed) |
+
+| Stub-honesty fixes + aarch64 CI gate + docs/standing authorization | `60c8b3d`, `b33d017`, `4e94ca8` | `ci-linux.sh` green including aarch64 compile gate; hosted Actions run `51617274424` success | pass-with-notes (independent audit) |
 
 Next units (architect note 2026-12-24): A1 ARM64 boot smoke (entry + linker
 script per arch + PL011 marker on QEMU virt + CI aarch64 build), then
