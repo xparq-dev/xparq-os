@@ -102,6 +102,20 @@ unsafe fn serial_init() {
     outb(base + 4, 0x0B);
 }
 
+// AArch64 serial stubs (Gate 1.5): no PL011/console backend yet, so output
+// is dropped. `inb` reports TX-ready (0x20) so `uart_putc` never spins
+// waiting for a UART that does not exist.
+#[cfg(target_arch = "aarch64")]
+unsafe fn inb(_port: u16) -> u8 {
+    0x20
+}
+
+#[cfg(target_arch = "aarch64")]
+unsafe fn outb(_port: u16, _value: u8) {}
+
+#[cfg(target_arch = "aarch64")]
+unsafe fn serial_init() {}
+
 unsafe fn uart_putc(c: u8) {
     while (inb((UART_BASE + 5) as u16) & 0x20) == 0 {}
     outb(UART_BASE as u16, c);
@@ -283,6 +297,7 @@ pub extern "C" fn kernel_main() -> ! {
         let bss_end = &raw mut __bss_end as *mut u8;
         let bss_len = (bss_end as usize).saturating_sub(bss_start as usize);
 
+        #[cfg(target_arch = "x86_64")]
         core::arch::asm!(
             "rep stosb",
             inout("rdi") bss_start => _,
@@ -290,9 +305,16 @@ pub extern "C" fn kernel_main() -> ! {
             in("al") 0u8,
             options(nostack, preserves_flags)
         );
+        #[cfg(target_arch = "aarch64")]
+        for i in 0..bss_len {
+            core::ptr::write_volatile(bss_start.add(i), 0);
+        }
 
         serial_init();
+        #[cfg(target_arch = "x86_64")]
         uart_puts(b"[XPARQ OS] Booting on x86_64...\n");
+        #[cfg(target_arch = "aarch64")]
+        uart_puts(b"[XPARQ OS] Booting on aarch64 (stub HAL, not bootable yet)...\n");
 
         // Initialize Virtual Memory (Phase 7)
         uart_puts(b"[DEBUG] Calling memory::init()\n");
@@ -334,7 +356,7 @@ pub extern "C" fn kernel_main() -> ! {
             {
                 uart_puts(b"XPARQ_TEST:GATE1:INPUT_INJECTION_READY\n");
                 while !hal::arch::gate1_input_ready() {
-                    unsafe { core::arch::asm!("hlt") };
+                    crate::arch::halt();
                 }
             }
 
@@ -372,7 +394,7 @@ pub extern "C" fn kernel_main() -> ! {
             core::ptr::write_bytes(stack_gui as *mut u8, 0, 16384);
 
             uart_puts(b"[DEBUG] Spawning Idle Task\n");
-            core::arch::asm!("cli", options(nomem, nostack));
+            crate::arch::disable_interrupts();
             let mut manager = crate::task::TASK_MANAGER.lock();
             let idle_id = manager.spawn_task(crate::task::idle::idle_task_entry, stack_idle, 8192).unwrap();
 
@@ -414,7 +436,7 @@ pub extern "C" fn kernel_main() -> ! {
             cpu0.current_task = Some(kernel_task_id);
             drop(cpu0);
             drop(manager);
-            core::arch::asm!("sti", options(nomem, nostack));
+            crate::arch::enable_interrupts();
 
 
             uart_puts(b"[DEBUG] Registering IPI handlers\n");
@@ -466,13 +488,13 @@ pub extern "C" fn kernel_main() -> ! {
             if result < 0 {
                 uart_puts(b"XPARQ_TEST:FAIL:INIT_LOAD\n");
                 uart_puts(b"[XPARQ OS] Failed to load init.elf!\n");
-                loop { core::arch::asm!("cli; hlt", options(nomem, nostack)); }
+                loop { crate::arch::disable_interrupts(); crate::arch::halt(); }
             }
 
             uart_puts(b"[XPARQ OS] Jumping to PID 1 (Init Shell)\n");
 
             // Disable interrupts for the critical section where we read and jump
-            core::arch::asm!("cli", options(nomem, nostack));
+            crate::arch::disable_interrupts();
             {
                 let manager = crate::task::TASK_MANAGER.lock();
                 // manager is used to keep the lock for a moment
@@ -485,20 +507,20 @@ pub extern "C" fn kernel_main() -> ! {
             if user_rip == 0 || user_rsp == 0 {
                 uart_puts(b"XPARQ_TEST:FAIL:USER_CONTEXT\n");
                 uart_puts(b"[XPARQ OS] ERROR: user_rip or user_rsp is zero!\n");
-                loop { core::arch::asm!("cli; hlt", options(nomem, nostack)); }
+                loop { crate::arch::disable_interrupts(); crate::arch::halt(); }
             }
 
             // Jump to Ring 3
             crate::task::switch::jump_to_ring3(user_rip, user_rsp);
 
             loop {
-                core::arch::asm!("cli; hlt", options(nomem, nostack));
+                crate::arch::disable_interrupts(); crate::arch::halt();
             }
         } else {
             uart_puts(b"XPARQ_TEST:FAIL:HAL_INIT\n");
             uart_puts(b"[XPARQ OS] HAL init failed!\n");
             loop {
-                core::arch::asm!("cli; hlt", options(nomem, nostack));
+                crate::arch::disable_interrupts(); crate::arch::halt();
             }
         }
     }

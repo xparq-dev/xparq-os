@@ -9,6 +9,126 @@
 
 use crate::BootInfo;
 
+// ─── Low-level CPU operations (Gate 1.5) ────────────────────────────────────
+//
+// Single home for the inline asm that used to be open-coded across the
+// kernel with x86 instructions. x86_64 behavior is unchanged. On aarch64:
+// halt/spin/interrupt-mask use the real AArch64 instructions (wfi/yield/
+// DAIF), while `trigger_timer_interrupt` and `wait_for_interrupt`'s
+// interrupt-enabling half are stubs until VBAR_EL1 + GIC + architected
+// timer exist — nothing on ARM64 may rely on a timer IRQ arriving yet.
+
+/// Halt the CPU until an interrupt (x86 `hlt` / AArch64 `wfi`).
+#[inline(always)]
+pub fn halt() {
+    unsafe {
+        #[cfg(target_arch = "x86_64")]
+        core::arch::asm!("hlt", options(nomem, nostack));
+        #[cfg(target_arch = "aarch64")]
+        core::arch::asm!("wfi", options(nomem, nostack));
+    }
+}
+
+/// Spin-loop hint (x86 `pause` / AArch64 `yield`).
+#[inline(always)]
+pub fn spin_hint() {
+    unsafe {
+        #[cfg(target_arch = "x86_64")]
+        core::arch::asm!("pause", options(nomem, nostack));
+        #[cfg(target_arch = "aarch64")]
+        core::arch::asm!("yield", options(nomem, nostack));
+    }
+}
+
+/// Disable interrupts on this CPU (x86 `cli` / AArch64 DAIF.I set).
+#[inline(always)]
+pub fn disable_interrupts() {
+    unsafe {
+        #[cfg(target_arch = "x86_64")]
+        core::arch::asm!("cli", options(nomem, nostack));
+        #[cfg(target_arch = "aarch64")]
+        core::arch::asm!("msr daifset, #2", options(nomem, nostack));
+    }
+}
+
+/// Enable interrupts on this CPU (x86 `sti` / AArch64 DAIF.I clear).
+/// On aarch64 this is only safe once a VBAR_EL1 vector table exists;
+/// current ARM64 paths fail HAL init before reaching an enable site.
+#[inline(always)]
+pub fn enable_interrupts() {
+    unsafe {
+        #[cfg(target_arch = "x86_64")]
+        core::arch::asm!("sti", options(nomem, nostack));
+        #[cfg(target_arch = "aarch64")]
+        core::arch::asm!("msr daifclr, #2", options(nomem, nostack));
+    }
+}
+
+/// Save the interrupt state and disable interrupts; returns an opaque
+/// state word for `restore_interrupts` (RFLAGS on x86_64, DAIF on aarch64).
+#[inline(always)]
+pub fn save_and_disable_interrupts() -> u64 {
+    let state: u64;
+    unsafe {
+        #[cfg(target_arch = "x86_64")]
+        {
+            core::arch::asm!("pushfq", "pop {}", out(reg) state, options(nomem));
+            core::arch::asm!("cli", options(nomem, nostack));
+        }
+        #[cfg(target_arch = "aarch64")]
+        {
+            core::arch::asm!("mrs {}, daif", out(reg) state, options(nomem, nostack));
+            core::arch::asm!("msr daifset, #2", options(nomem, nostack));
+        }
+    }
+    state
+}
+
+/// Restore the interrupt state saved by `save_and_disable_interrupts`.
+#[inline(always)]
+pub fn restore_interrupts(state: u64) {
+    #[cfg(target_arch = "x86_64")]
+    {
+        // RFLAGS.IF (bit 9) set means interrupts were enabled.
+        if state & (1 << 9) != 0 {
+            enable_interrupts();
+        }
+    }
+    #[cfg(target_arch = "aarch64")]
+    {
+        // DAIF.I (bit 7) clear means IRQs were unmasked.
+        if state & (1 << 7) == 0 {
+            enable_interrupts();
+        }
+    }
+}
+
+/// Wait for the next interrupt with interrupts enabled, closing the
+/// check-then-sleep race (x86 `cli; sti; hlt`).
+/// AArch64 stub: plain `wfi` without unmasking DAIF.I — enabling IRQs
+/// before VBAR/GIC exist would vector into nowhere.
+#[inline(always)]
+pub fn wait_for_interrupt() {
+    unsafe {
+        #[cfg(target_arch = "x86_64")]
+        core::arch::asm!("cli", "sti", "hlt", options(nomem, nostack));
+        #[cfg(target_arch = "aarch64")]
+        core::arch::asm!("wfi", options(nomem, nostack));
+    }
+}
+
+/// Synchronously drive the timer/reschedule vector (x86 `int 32`).
+/// AArch64 stub: no-op — there is no GIC/timer/vector table yet, so
+/// callers that loop waiting for a timer wakeup must not run on ARM64
+/// until that work lands (today HAL init fails before any such path).
+#[inline(always)]
+pub fn trigger_timer_interrupt() {
+    #[cfg(target_arch = "x86_64")]
+    unsafe {
+        core::arch::asm!("int 32", options(nomem, nostack));
+    }
+}
+
 /// Architecture detection and initialization
 /// 
 /// This function determines the current architecture and calls the

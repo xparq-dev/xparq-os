@@ -36,6 +36,7 @@ pub const SYS_GETPID: u64 = 19;
 // RCX = RIP at the time of syscall
 // R11 = RFLAGS at the time of syscall
 // RSP = User Stack
+#[cfg(target_arch = "x86_64")]
 core::arch::global_asm!(
     r#"
     .global syscall_entry
@@ -125,6 +126,13 @@ core::arch::global_asm!(
     "#
 );
 
+/// AArch64 stub syscall entry (Gate 1.5): `svc` + VBAR_EL1 synchronous
+/// vector are not implemented, so nothing can enter here from user space;
+/// the symbol only exists so `syscall::init_syscalls` can reference it.
+#[cfg(target_arch = "aarch64")]
+#[no_mangle]
+pub extern "C" fn syscall_entry() {}
+
 #[repr(C, packed)]
 pub struct CpuLocal {
     pub kernel_rsp: u64,  // Offset 0
@@ -142,6 +150,8 @@ pub static mut CPU_LOCAL: CpuLocal = CpuLocal {
 };
 
 pub fn init_syscalls() {
+    // AArch64 stub: no MSRs to program; svc/VBAR entry is future work.
+    #[cfg(target_arch = "x86_64")]
     unsafe {
         let ptr = &raw const CPU_LOCAL as u64;
         // Set MSR_KERNEL_GS_BASE (0xC0000102)
@@ -252,11 +262,9 @@ pub extern "C" fn syscall_handler_inner(sys_num: u64, arg1: u64, arg2: u64, arg3
 
 pub fn sys_yield() {
     crate::desktop::pump_events_and_redraw();
-    unsafe {
-        // STI defers interrupt recognition until after HLT, closing the usual
-        // check-then-sleep race without moving the Ring 3 syscall frame.
-        core::arch::asm!("cli", "sti", "hlt", options(nomem, nostack));
-    }
+    // STI defers interrupt recognition until after HLT, closing the usual
+    // check-then-sleep race without moving the Ring 3 syscall frame.
+    crate::arch::wait_for_interrupt();
 }
 
 pub fn sys_sleep(ms: u64) {
@@ -273,7 +281,7 @@ pub fn sys_sleep(ms: u64) {
     // Close the interval where a timer IRQ could schedule the task after it
     // becomes Sleeping but before the syscall-frame parking guard is visible.
     if is_user_task {
-        unsafe { core::arch::asm!("cli", options(nomem, nostack)); }
+        crate::arch::disable_interrupts();
         SYSCALL_SLEEP_PARKED.store(true, Ordering::Release);
     }
 
@@ -283,17 +291,17 @@ pub fn sys_sleep(ms: u64) {
     }
 
     if !is_user_task {
-        unsafe { core::arch::asm!("int 32", options(nomem, nostack)); }
+        crate::arch::trigger_timer_interrupt();
         return;
     }
 
-    unsafe { core::arch::asm!("sti", options(nomem, nostack)); }
+    crate::arch::enable_interrupts();
     loop {
         // Drive the registered timer vector synchronously. The current LAPIC
         // calibration is platform-dependent, so relying on its wall-clock
         // cadence would make the reference test nondeterministic. The handler
         // still owns clock advancement and sleep-queue wakeups.
-        unsafe { core::arch::asm!("int 32", options(nomem, nostack)); }
+        crate::arch::trigger_timer_interrupt();
         let manager = TASK_MANAGER.lock();
         let awake = manager.pool.get_task(task_id)
             .map(|task| task.state == crate::task::state::TaskState::Ready)
@@ -301,7 +309,7 @@ pub fn sys_sleep(ms: u64) {
         drop(manager);
         if awake { break; }
     }
-    unsafe { core::arch::asm!("cli", options(nomem, nostack)); }
+    crate::arch::disable_interrupts();
     SYSCALL_SLEEP_PARKED.store(false, Ordering::Release);
 
     // Waking normally enqueues the task. Since this syscall never changed the
@@ -322,7 +330,7 @@ pub fn sys_exit() {
     // Current task has exited
     // For now, we just halt it
     loop {
-        unsafe { core::arch::asm!("hlt"); }
+        crate::arch::halt();
     }
 }
 
@@ -393,8 +401,8 @@ pub fn sys_read(fd: u64, buf_ptr: u64, len: u64) -> i64 {
                 if read == 0 {
                     unsafe {
                         crate::uart_puts(b"  -> [sys_read] waiting for IRQ...\n");
-                        core::arch::asm!("cli", "sti", "hlt", options(nomem, nostack));
                     }
+                    crate::arch::wait_for_interrupt();
                 } else {
                     break;
                 }
@@ -596,10 +604,9 @@ pub fn sys_execve(path_ptr: u64, path_len: u64) -> i64 {
     drop(cpu);
 
     unsafe { crate::uart_puts(b"  -> [sys_execve] switching cr3\n"); }
-    // Switch to new PML4 immediately so returning to user space works
-    unsafe {
-        core::arch::asm!("mov cr3, {}", in(reg) new_pml4);
-    }
+    // Switch to new PML4 immediately so returning to user space works.
+    // (AArch64: HAL stub no-op until TTBR setup exists.)
+    xparq_hal::arch::paging::set_cr3(new_pml4);
 
     unsafe { crate::uart_puts(b"  -> [sys_execve] setting user rip/rsp\n"); }
     // Reset User RIP and RSP on the CpuLocal

@@ -1,11 +1,13 @@
 // XPARQ OS - Phase 6: Assembly Context Switch
 // Provides the low-level register swap
 
+#[cfg(target_arch = "x86_64")]
 use core::arch::global_asm;
 
 // This assembly routine expects:
 // rdi = *mut u64 (pointer to current task's stack_ptr, where we save rsp)
 // rsi = u64 (the new rsp to load)
+#[cfg(target_arch = "x86_64")]
 global_asm!(
     r#"
     .global switch_context
@@ -38,11 +40,13 @@ global_asm!(
     "#
 );
 
+#[cfg(target_arch = "x86_64")]
 extern "C" {
     pub fn switch_context(current_stack_ptr_out: *mut u64, next_stack_ptr: u64);
     pub fn jump_to_ring3(rip: u64, rsp: u64) -> !;
 }
 
+#[cfg(target_arch = "x86_64")]
 global_asm!(
     r#"
     .global jump_to_ring3
@@ -71,3 +75,21 @@ global_asm!(
         iretq
     "#
 );
+
+// ─── AArch64 stubs (Gate 1.5 compile-gap) ───────────────────────────────────
+//
+// No AArch64 context switch or EL0 transition exists yet. `switch_context`
+// deliberately does nothing (it must not be relied on: the scheduler paths
+// that call it are unreachable on ARM64 today because HAL init fails first),
+// and `jump_to_ring3` parks the CPU instead of entering user space. Real
+// work: save/restore x19-x28+SP, and an `eret` path via ELR_EL1/SPSR_EL1/
+// SP_EL0 once exception vectors and translation tables exist.
+#[cfg(target_arch = "aarch64")]
+pub unsafe fn switch_context(_current_stack_ptr_out: *mut u64, _next_stack_ptr: u64) {}
+
+#[cfg(target_arch = "aarch64")]
+pub unsafe fn jump_to_ring3(_rip: u64, _rsp: u64) -> ! {
+    loop {
+        crate::arch::halt();
+    }
+}

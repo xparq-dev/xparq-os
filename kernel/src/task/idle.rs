@@ -3,9 +3,7 @@
 
 pub fn idle_task_entry() {
     loop {
-        // Halt the CPU until the next interrupt (timer or otherwise)
-        unsafe {
-            core::arch::asm!("hlt");
-        }
+        // Halt the CPU until the next interrupt (x86 hlt / AArch64 wfi)
+        crate::arch::halt();
     }
 }

@@ -1,15 +1,20 @@
 // XPARQ OS - Phase 12: SMP Boot Flow
 // AP Startup logic and initialization
 
+#[cfg(target_arch = "x86_64")]
 use crate::hal::arch::apic::LOCAL_APIC;
+#[cfg(target_arch = "x86_64")]
 use crate::hal::arch::apic::sleep_ms;
+#[cfg(target_arch = "x86_64")]
 use core::arch::global_asm;
 
 // We will embed a small 16-bit real mode trampoline that the AP starts at.
 // The trampoline transitions from Real Mode -> 32-bit Protected Mode -> 64-bit Long Mode
 // and then jumps to the `ap_entry` Rust function.
+#[cfg(target_arch = "x86_64")]
 global_asm!(include_str!("trampoline.asm"));
 
+#[cfg(target_arch = "x86_64")]
 extern "C" {
     // These symbols are provided by trampoline.asm
     static TRAMPOLINE_START: u8;
@@ -21,14 +26,23 @@ extern "C" {
     static mut AP_READY_FLAG: u32;
 }
 
+#[cfg(target_arch = "x86_64")]
 static mut AP_STACKS: [[u8; 4096]; 8] = [[0; 4096]; 8];
+#[cfg(target_arch = "x86_64")]
 static mut AP_IDLE_STACKS: [[u8; 4096]; 8] = [[0; 4096]; 8];
 
 /// The physical address where the trampoline must be loaded.
 /// We usually pick 0x8000 (a free memory area in real mode below 1MB).
+#[cfg(target_arch = "x86_64")]
 pub const TRAMPOLINE_PHYS_ADDR: u64 = 0x8000;
 
 /// Starts all Application Processors (APs) found in the system.
+/// AArch64 stub: no PSCI/GIC secondary-CPU bring-up yet, so no AP is
+/// started and the kernel would run single-core if it booted at all.
+#[cfg(target_arch = "aarch64")]
+pub fn start_aps() {}
+
+#[cfg(target_arch = "x86_64")]
 pub fn start_aps() {
     unsafe {
         let acpi_state = &*(&raw const crate::hal::arch::acpi::ACPI_STATE);
@@ -97,8 +111,19 @@ pub fn start_aps() {
     }
 }
 
+/// AArch64 stub AP entry: never jumped to (no trampoline/PSCI yet);
+/// parks the CPU if it ever were.
+#[cfg(target_arch = "aarch64")]
+#[no_mangle]
+pub extern "C" fn ap_entry() -> ! {
+    loop {
+        crate::arch::halt();
+    }
+}
+
 /// The entry point for Application Processors in 64-bit Long Mode.
 /// The trampoline jumps here after setting up the stack and page tables.
+#[cfg(target_arch = "x86_64")]
 #[no_mangle]
 pub extern "C" fn ap_entry() -> ! {
     unsafe {

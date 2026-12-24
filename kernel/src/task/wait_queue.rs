@@ -37,10 +37,11 @@ impl<const N: usize> WaitQueue<N> {
             drop(manager);
         }
         
-        unsafe { crate::uart_puts(b"    -> [block_current] executing int 32\n"); }
+        unsafe { crate::uart_puts(b"    -> [block_current] executing timer interrupt\n"); }
         // Now trigger reschedule — lock is already released.
-        unsafe { core::arch::asm!("int 32"); }
-        unsafe { crate::uart_puts(b"    -> [block_current] returned from int 32\n"); }
+        // AArch64 stub: no-op until GIC/timer vectors exist (see arch.rs).
+        crate::arch::trigger_timer_interrupt();
+        unsafe { crate::uart_puts(b"    -> [block_current] returned from timer interrupt\n"); }
     }
 
     /// Wakes the first task in the wait queue, changing its state to Ready.

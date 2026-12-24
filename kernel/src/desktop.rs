@@ -21,8 +21,16 @@ static GUI_KEYBOARD_SEEN: AtomicBool = AtomicBool::new(false);
 #[cfg(feature = "gate1-gui-test")]
 static GUI_TERMINAL_REDRAW_PENDING: AtomicBool = AtomicBool::new(false);
 
+/// x86_64 COM1 debug output. AArch64 stub: dropped (no PL011/console
+/// backend yet), so desktop debug traces are silent on ARM64.
 #[inline(always)]
 unsafe fn dbg_serial(s: &[u8]) {
+    #[cfg(target_arch = "aarch64")]
+    {
+        let _ = s;
+    }
+    #[cfg(target_arch = "x86_64")]
+    {
     for &b in s {
         // Wait for TX ready
         loop {
@@ -39,6 +47,7 @@ unsafe fn dbg_serial(s: &[u8]) {
             }
         }
         core::arch::asm!("out dx, al", in("al") b, in("dx") 0x3F8u16, options(nomem, nostack));
+    }
     }
 }
 
@@ -740,15 +749,9 @@ impl DesktopManager {
 }
 
 fn pop_input_event_irq_safe() -> Option<InputEvent> {
-    let flags: u64;
-    unsafe {
-        core::arch::asm!("pushfq", "pop {}", out(reg) flags, options(nomem));
-        core::arch::asm!("cli", options(nomem, nostack));
-    }
+    let state = crate::arch::save_and_disable_interrupts();
     let event = crate::input::INPUT_MANAGER.event_queue.lock().pop();
-    if flags & (1 << 9) != 0 {
-        unsafe { core::arch::asm!("sti", options(nomem, nostack)); }
-    }
+    crate::arch::restore_interrupts(state);
     event
 }
 

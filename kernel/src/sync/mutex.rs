@@ -5,35 +5,8 @@ use core::cell::UnsafeCell;
 use core::ops::{Deref, DerefMut};
 use core::sync::atomic::{AtomicBool, Ordering};
 
-/// Reads RFLAGS
-#[inline(always)]
-fn read_rflags() -> u64 {
-    let mut flags: u64;
-    unsafe {
-        core::arch::asm!("pushfq; pop {}", out(reg) flags, options(nomem, preserves_flags));
-    }
-    flags
-}
-
-/// Disables interrupts
-#[inline(always)]
-fn disable_interrupts() {
-    unsafe { core::arch::asm!("cli", options(nomem, preserves_flags)); }
-}
-
-/// Enables interrupts
-#[inline(always)]
-fn enable_interrupts() {
-    unsafe { core::arch::asm!("sti", options(nomem, preserves_flags)); }
-}
-
-/// Restores interrupts based on previous RFLAGS
-#[inline(always)]
-fn restore_interrupts(flags: u64) {
-    if (flags & (1 << 9)) != 0 {
-        enable_interrupts();
-    }
-}
+// Interrupt save/disable/restore goes through crate::arch so the same
+// mutex works on x86_64 (RFLAGS/cli/sti) and aarch64 (DAIF).
 
 pub struct IrqSafeMutex<T> {
     lock: AtomicBool,
@@ -52,12 +25,10 @@ impl<T> IrqSafeMutex<T> {
     }
 
     pub fn lock(&self) -> IrqSafeMutexGuard<'_, T> {
-        let flags = read_rflags();
-        disable_interrupts();
+        let flags = crate::arch::save_and_disable_interrupts();
 
         while self.lock.compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed).is_err() {
-            // Spin loop hint
-            unsafe { core::arch::asm!("pause"); }
+            crate::arch::spin_hint();
         }
 
         IrqSafeMutexGuard {
@@ -88,6 +59,6 @@ impl<T> DerefMut for IrqSafeMutexGuard<'_, T> {
 impl<T> Drop for IrqSafeMutexGuard<'_, T> {
     fn drop(&mut self) {
         self.mutex.lock.store(false, Ordering::Release);
-        restore_interrupts(self.flags);
+        crate::arch::restore_interrupts(self.flags);
     }
 }
