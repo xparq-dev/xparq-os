@@ -235,9 +235,10 @@ Expected output:
 ### 1. Make Changes
 
 Edit the source files in the appropriate directories:
-- `kernel/src/` - Core kernel code
-- `kernel/arch/arm64/` - ARM64-specific code
-- `kernel/arch/x86_64/` - x86-64-specific code
+- `kernel/src/` - Core kernel code (entrypoint `kernel/src/main_simple.rs`)
+- `kernel/src/arch.rs` - Architecture abstraction layer
+- `hal/src/x86_64/` - x86-64 hardware code (canonical boot path)
+- `hal/src/arm64/` - ARM64 hardware code (incomplete; ARM64 boot not yet working)
 - `hal/` - Hardware abstraction layer
 - `interfaces/fidl/` - FIDL interface definitions
 
@@ -293,10 +294,13 @@ lldb target/aarch64-unknown-none/release/xparq_kernel
 ### ARM64 Development
 
 #### Key Files
-- `kernel/arch/arm64/mod.rs` - ARM64 module entry
-- `kernel/arch/arm64/boot.rs` - ARM bootloader entry point
-- `kernel/arch/arm64/mmu.rs` - ARM page table management
-- `kernel/arch/arm64/uart.rs` - PL011 UART driver
+- `bootloader/arm64/src/main_simple.rs` - ARM64 bootloader entry (staticlib; boot not yet working)
+- `hal/src/arm64/mod.rs` - ARM64 HAL module entry
+- `kernel/src/arch.rs` - Architecture abstraction layer
+
+> The former `kernel/arch/` tree was unreachable dead code and was archived to
+> `experiments/archive/kernel/arch/` on 2026-12-24; see
+> `experiments/archive/README.md`.
 
 #### ARM64 Features
 - Exception Levels (EL0-EL3)
@@ -307,10 +311,14 @@ lldb target/aarch64-unknown-none/release/xparq_kernel
 ### x86-64 Development
 
 #### Key Files
-- `kernel/arch/x86_64/mod.rs` - x86-64 module entry
-- `kernel/arch/x86_64/boot.rs` - UEFI bootloader entry point
-- `kernel/arch/x86_64/mmu.rs` - x86 page table management
-- `kernel/arch/x86_64/serial.rs` - COM1 serial driver
+- `bootloader/x86_64/src/boot.asm` - Canonical x86-64 boot path (NASM)
+- `kernel/src/main_simple.rs` - Kernel entrypoint
+- `hal/src/x86_64/mod.rs` - x86-64 HAL module entry
+- `hal/src/x86_64/paging.rs` - x86 page table management
+
+> The former `kernel/arch/` tree was unreachable dead code and was archived to
+> `experiments/archive/kernel/arch/` on 2026-12-24; see
+> `experiments/archive/README.md`.
 
 #### x86-64 Features
 - Protection Rings (Ring 0-3)

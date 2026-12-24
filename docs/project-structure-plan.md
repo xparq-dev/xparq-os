@@ -60,6 +60,12 @@ Focus: avoid future maintenance risk from duplicate ownership and unclear entryp
 
 ## Phase D (Week 4-5): Unify Architecture Ownership
 
+> **Resolved differently (2026-12-24):** the audit found both `kernel/arch/*` and
+> top-level `arch/*` unreachable from any crate root, so both were archived to
+> `experiments/archive/` instead of keeping either. Canonical arch code is
+> `kernel/src/arch.rs` plus `hal/src/x86_64/` and `hal/src/arm64/`. The options
+> below are kept for historical context.
+
 ### Goals
 
 - Remove duplicate `arch` ownership and keep a single layering model.

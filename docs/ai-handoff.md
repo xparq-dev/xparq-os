@@ -23,9 +23,11 @@ This document is a short, machine-readable handoff for the next AI agent or team
 - `x86_64` runtime uses `build/x86-64/disk.img`.
 - Toolchain is pinned in `rust-toolchain.toml`; `Cargo.lock` is committed. Use
   `cargo check --locked`.
-- ~42% of Rust lines are unreachable dead code (`arch/`, `kernel/arch/`, *_old,
-  *.disabled, duplicate bootloader variants). Do not build on them; cleanup/archive
-  decisions belong to the owner.
+- The unreachable dead code found by the 2026-12-24 audit (~42% of Rust lines:
+  `arch/`, `kernel/arch/`, *_old, *.disabled, duplicate bootloader variants) was
+  archived to `experiments/archive/` on 2026-12-24, preserving original paths.
+  It is reference material only, not part of the build; do not build on it.
+  See `experiments/archive/README.md`.
 
 ## Authoritative Paths
 

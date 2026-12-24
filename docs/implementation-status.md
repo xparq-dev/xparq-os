@@ -42,8 +42,12 @@ It is the source of truth for execution status and should be updated continuousl
 ## Known Structural Risks
 
 1. Multiple implementations for the same responsibility (kernel main paths, bootloader variants).
-2. Duplicate architecture ownership (`kernel/arch/*` and top-level `arch/*`).
+2. ~~Duplicate architecture ownership (`kernel/arch/*` and top-level `arch/*`).~~
+   Resolved 2026-12-24: both trees archived to `experiments/archive/`; canonical
+   arch code is `kernel/src/arch.rs` plus `hal/src/x86_64/` and `hal/src/arm64/`.
 3. Legacy/prototype files mixed with active files (`*_old.rs`, `*_simple.rs` variants).
+   Partly resolved 2026-12-24: unreachable `*_old`/`*.disabled`/duplicate variants
+   archived to `experiments/archive/`; remaining items await owner decisions.
 4. Documentation can overstate runtime completeness if not cross-checked with code.
 5. Automated coverage now includes Gate 0/Gate 1 QEMU scenarios and three MBR/FAT32 host tests, but remains narrow.
 
