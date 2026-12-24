@@ -47,6 +47,19 @@ It is the source of truth for execution status and should be updated continuousl
 4. Documentation can overstate runtime completeness if not cross-checked with code.
 5. Automated coverage now includes Gate 0/Gate 1 QEMU scenarios and three MBR/FAT32 host tests, but remains narrow.
 
+## Verification Snapshot (2026-12-24, Linux re-verification)
+
+- Audit at HEAD `aaf1858`: x86-64 kernel/HAL/init `cargo check --locked` with
+  `static_mut_refs` denied passes (Rust 1.101.0, now pinned in `rust-toolchain.toml`);
+  HAL host tests pass 3/3; font atlas regenerates to the committed SHA-256.
+- Gate 1 core scenario rebuilt and booted on Linux/QEMU 8.2.2 (manual replication of
+  the PowerShell image layout): serial log reached `XPARQ_TEST:GATE1_PASS` and
+  `XPARQ_TEST:GATE1:EXIT_ENTERED`. QMP input/GUI scenarios were not re-run.
+- ARM64: HAL now compiles for `aarch64-unknown-none` after cfg-gating x86 port-I/O
+  asm; the kernel still does not compile for aarch64 (68 errors, x86 asm throughout).
+  ARM64 boot remains unverified. Phase completeness audit: Phase 1 ~60%, Phase 2 ~25%,
+  Phase 3 ~12% against written criteria; ~42% of Rust lines are unreachable dead code.
+
 ## Verification Snapshot (2026-08-11)
 
 - Kernel, HAL, and `init` pass targeted `cargo check` for `x86_64-unknown-none`, with warnings.

@@ -1,4 +1,4 @@
-# XPARQ OS AI Handoff (2026-06-11)
+# XPARQ OS AI Handoff (updated 2026-12-24)
 
 This document is a short, machine-readable handoff for the next AI agent or teammate taking over the repository.
 
@@ -10,12 +10,22 @@ This document is a short, machine-readable handoff for the next AI agent or team
 
 ## Current Truth
 
-- **Phase 2 complete** for boot verification.
-- **Phase 3 in progress** (HAL implementation)!
-- The authoritative kernel entrypoint is `kernel/src/main_simple.rs`.
-- Windows PowerShell scripts in `tools/` are the canonical build entrypoints on this machine.
-- `x86_64` runtime uses `build/x86-64/disk.img` (created by `tools/windows/build-and-test.ps1`).
-- **Fully functional bootable build exists**!
+- **Gate 0 + bounded Gate 1 pass** on x86-64 QEMU (see gate reports); Gate 1 core
+  scenario re-verified on Linux 2026-12-24 (`XPARQ_TEST:GATE1_PASS`).
+- **Phase 1/2 are NOT complete** by their written criteria (audit 2026-12-24:
+  Phase 1 ~60%, Phase 2 ~25%, Phase 3 ~12%). README checkmarks were corrected.
+- **ARM64 kernel does not compile** (x86 asm throughout kernel); HAL builds for
+  aarch64 since the cfg-gate fix. Do not claim ARM64 support until it boots.
+- The authoritative kernel entrypoint is `kernel/src/main_simple.rs`; the canonical
+  x86-64 boot sector is `bootloader/x86_64/src/boot.asm` (NASM), not the Rust
+  bootloader crate. `tools/build-x86_64.ps1` is the canonical runner (Windows);
+  `tools/windows/*` and `tools/*.sh` are legacy.
+- `x86_64` runtime uses `build/x86-64/disk.img`.
+- Toolchain is pinned in `rust-toolchain.toml`; `Cargo.lock` is committed. Use
+  `cargo check --locked`.
+- ~42% of Rust lines are unreachable dead code (`arch/`, `kernel/arch/`, *_old,
+  *.disabled, duplicate bootloader variants). Do not build on them; cleanup/archive
+  decisions belong to the owner.
 
 ## Authoritative Paths
 
@@ -36,14 +46,14 @@ This document is a short, machine-readable handoff for the next AI agent or team
 - ✅ DisplayManager + InputManager updated to use static drivers
 - ✅ Kernel uses HAL subsystems for input/display
 
-## Safe Next Steps (Phase 3)
+## Safe Next Steps (Gate 1.5: reproducible baseline + cleanup)
 
-1. **Test boot in QEMU** if QEMU is installed (`tools/windows/test-boot.ps1` or `test-quick.ps1`)
-2. **Continue Phase 3**:
-   - Implement PCIe bus enumeration for `x86_64`
-   - Work on VBE framebuffer mode (replace text mode)
-   - Improve power/storage HAL drivers beyond dummy
-3. **Keep the boot path stable** unless real bug is found
+1. Linux/CI canonical build+boot command (today only the PowerShell runner is canonical).
+2. Archive unreachable dead code in one reviewed commit; re-run Gate 0/1 scenarios.
+3. Decide ARM64: arch-abstraction work to make the kernel compile/boot, or drop the claim.
+4. Then: privilege-frame-compatible preemptive context switch (generic Ring 3
+   preemption is not yet enabled), then Gate 2 demonstrator.
+5. **Keep the boot path stable** unless real bug is found.
 
 ## Do Not Assume
 
