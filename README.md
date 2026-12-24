@@ -124,7 +124,7 @@ For x86-64, the runtime image is `build/x86-64/disk.img`.
 
 ## Development Phases
 
-### Phase 1: OS & Kernel Foundations (partial — x86-64 boot verified; ARM64 boot smoke passes on QEMU virt, no VBAR/GIC/timer/MMU yet)
+### Phase 1: OS & Kernel Foundations (partial — x86-64 boot verified; ARM64 boot smoke + VBAR sync-exception (`brk`) pass on QEMU virt, no GIC/timer/MMU/EL0 yet)
 - Zircon design study and original XPARQ kernel implementation
 - Object-capability security model implementation
 - Basic multi-architecture support
@@ -135,7 +135,7 @@ For x86-64, the runtime image is `build/x86-64/disk.img`.
 - PCI enumeration
 - Audio (simple)
 
-### Phase 2: Dev Environment Multi-Arch (partial — x86-64 pipeline + Linux CI; ARM64 build + QEMU virt boot-smoke marker in CI)
+### Phase 2: Dev Environment Multi-Arch (partial — x86-64 pipeline + Linux CI; ARM64 build + QEMU virt BOOT_OK/VBAR_OK markers in CI)
 - Cross-compilation pipeline
 - Architecture-specific bootloaders (NASM x86-64)
 - FIDL protocol definitions

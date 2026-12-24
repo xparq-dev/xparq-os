@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # XPARQ OS Linux CI runner (Gate 1.5): check + host tests + build + QEMU boot
-# (x86_64 gate1 scenario, then aarch64 QEMU virt boot smoke, unit A1).
+# (x86_64 gate1 scenario, then aarch64 QEMU virt boot+VBAR smoke, A1/A2).
 # Linux equivalent of the gate1 scenario in tools/build-x86_64.ps1.
 # Exit codes: 0 success, 1 dependency/build/layout failure,
 #             2 boot timeout, 3 boot failure or early QEMU exit.
@@ -242,10 +242,13 @@ case "$result" in
 esac
 [ "$result" -eq 0 ] || exit "$result"
 
-# --- AArch64 boot smoke (Gate 1.5, unit A1) ---
-# Proves only: entry reached, PL011 marker printed once, CPU parks.
-# No VBAR/GIC/timer/MMU yet; kernel_main is not entered on ARM64.
-stage "Booting aarch64 in QEMU virt (BOOT_OK marker, timeout 10s)"
+# --- AArch64 boot + VBAR smoke (Gate 1.5, units A1+A2) ---
+# Proves only: entry reached, BOOT_OK printed once, VBAR_EL1 vectors
+# take a deliberate brk (EC=0x3c) and print VBAR_OK once, CPU parks.
+# No GIC/timer/MMU/EL0 yet; kernel_main is not entered on ARM64.
+ARM_BOOT_MARKER="XPARQ_ARM:BOOT_OK CurrentEL=1 x0=0x0000000000000000"
+ARM_VBAR_MARKER="XPARQ_ARM:VBAR_OK ec=0x3c"
+stage "Booting aarch64 in QEMU virt (BOOT_OK+VBAR_OK markers, timeout 10s)"
 ARM_SERIAL_LOG="$ARM_BUILD_DIR/boot.arm.log"
 rm -f "$ARM_SERIAL_LOG"
 qemu-system-aarch64 \
@@ -260,9 +263,17 @@ trap 'kill "$QEMU_PID" 2>/dev/null || true' EXIT
 arm_result=2
 deadline=$((SECONDS + 10))
 while [ "$SECONDS" -lt "$deadline" ]; do
-    if [ -f "$ARM_SERIAL_LOG" ] && grep -qF "XPARQ_ARM:BOOT_OK CurrentEL=1 x0=0x0000000000000000" "$ARM_SERIAL_LOG"; then
-        arm_result=0
-        break
+    if [ -f "$ARM_SERIAL_LOG" ]; then
+        if grep -qF "XPARQ_ARM:EXCEPTION" "$ARM_SERIAL_LOG" || \
+           grep -qF "XPARQ_ARM:VBAR_MISALIGNED" "$ARM_SERIAL_LOG"; then
+            arm_result=3
+            break
+        fi
+        if grep -qF "$ARM_BOOT_MARKER" "$ARM_SERIAL_LOG" && \
+           grep -qF "$ARM_VBAR_MARKER" "$ARM_SERIAL_LOG"; then
+            arm_result=0
+            break
+        fi
     fi
     if ! kill -0 "$QEMU_PID" 2>/dev/null; then
         arm_result=3
@@ -275,16 +286,18 @@ done
 # moment, then require exactly one marker and a still-parked QEMU.
 if [ "$arm_result" -eq 0 ]; then
     sleep 1
-    # Count occurrences, not lines: a fault loop could repeat the
+    # Count occurrences, not lines: a fault loop could repeat a
     # marker on one line / without newline and fool grep -c.
-    marker_count="$(grep -oF "XPARQ_ARM:BOOT_OK CurrentEL=1 x0=0x0000000000000000" "$ARM_SERIAL_LOG" | wc -l)"
-    if [ "$marker_count" -ne 1 ]; then
-        printf '[CI][ERROR] Expected exactly one BOOT_OK marker; got %s.\n' \
-            "$marker_count" >&2
-        arm_result=3
-    fi
+    for marker in "$ARM_BOOT_MARKER" "$ARM_VBAR_MARKER"; do
+        marker_count="$(grep -oF "$marker" "$ARM_SERIAL_LOG" | wc -l)"
+        if [ "$marker_count" -ne 1 ]; then
+            printf '[CI][ERROR] Expected exactly one %s marker; got %s.\n' \
+                "$marker" "$marker_count" >&2
+            arm_result=3
+        fi
+    done
     if ! kill -0 "$QEMU_PID" 2>/dev/null; then
-        printf '[CI][ERROR] QEMU exited after BOOT_OK instead of parking.\n' >&2
+        printf '[CI][ERROR] QEMU exited after ARM markers instead of parking.\n' >&2
         arm_result=3
     fi
 fi
@@ -298,8 +311,8 @@ cat "$ARM_SERIAL_LOG" 2>/dev/null || echo "(no serial output)"
 echo "--- end aarch64 serial log ---"
 
 case "$arm_result" in
-    0) stage "PASS: aarch64 boot smoke (XPARQ_ARM:BOOT_OK, parked)" ;;
-    2) printf '[CI][ERROR] aarch64 boot timed out after 10s before BOOT_OK.\n' >&2 ;;
-    3) printf '[CI][ERROR] aarch64 boot failed before/without a clean BOOT_OK.\n' >&2 ;;
+    0) stage "PASS: aarch64 boot+VBAR smoke (BOOT_OK + VBAR_OK ec=0x3c, parked)" ;;
+    2) printf '[CI][ERROR] aarch64 boot timed out after 10s before BOOT_OK/VBAR_OK.\n' >&2 ;;
+    3) printf '[CI][ERROR] aarch64 boot failed before/without clean BOOT_OK/VBAR_OK.\n' >&2 ;;
 esac
 exit "$arm_result"
