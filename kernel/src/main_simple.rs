@@ -569,11 +569,13 @@ pub unsafe extern "C" fn _start() -> ! {
     // pointer (x0) and CurrentEL across setup; DAIF is fully masked so
     // no interrupt can vector before a VBAR exists.
     core::arch::naked_asm!(
+        "msr daifset, #0xf",           // mask D/A/I/F first: no exception
+                                       // can vector before VBAR exists;
+                                       // does not touch x0/CurrentEL
         "mov x19, x0",                 // preserve x0 (DTB ptr under Image protocol)
         "mrs x20, CurrentEL",          // exception level in bits [3:2]
         "lsr x20, x20, #2",
         "and x20, x20, #3",
-        "msr daifset, #0xf",           // mask D/A/I/F
         "adrp x1, __stack_top",
         "add x1, x1, :lo12:__stack_top",
         "mov sp, x1",

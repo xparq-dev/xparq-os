@@ -260,7 +260,7 @@ trap 'kill "$QEMU_PID" 2>/dev/null || true' EXIT
 arm_result=2
 deadline=$((SECONDS + 10))
 while [ "$SECONDS" -lt "$deadline" ]; do
-    if [ -f "$ARM_SERIAL_LOG" ] && grep -qF "XPARQ_ARM:BOOT_OK" "$ARM_SERIAL_LOG"; then
+    if [ -f "$ARM_SERIAL_LOG" ] && grep -qF "XPARQ_ARM:BOOT_OK CurrentEL=1 x0=0x0000000000000000" "$ARM_SERIAL_LOG"; then
         arm_result=0
         break
     fi
@@ -275,7 +275,9 @@ done
 # moment, then require exactly one marker and a still-parked QEMU.
 if [ "$arm_result" -eq 0 ]; then
     sleep 1
-    marker_count="$(grep -cF "XPARQ_ARM:BOOT_OK" "$ARM_SERIAL_LOG" || true)"
+    # Count occurrences, not lines: a fault loop could repeat the
+    # marker on one line / without newline and fool grep -c.
+    marker_count="$(grep -oF "XPARQ_ARM:BOOT_OK CurrentEL=1 x0=0x0000000000000000" "$ARM_SERIAL_LOG" | wc -l)"
     if [ "$marker_count" -ne 1 ]; then
         printf '[CI][ERROR] Expected exactly one BOOT_OK marker; got %s.\n' \
             "$marker_count" >&2

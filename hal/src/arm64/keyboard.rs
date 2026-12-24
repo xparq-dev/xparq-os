@@ -7,7 +7,7 @@
 
 use crate::input::{
     CalibrationStatus, InputCapabilities, InputDeviceInfo, InputDeviceType, InputDriver,
-    InputError, InputEvent, InputEventCallback, InputEventKind,
+    InputError, InputEvent, InputEventCallback,
 };
 
 pub struct Ps2Keyboard {
