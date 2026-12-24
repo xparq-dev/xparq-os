@@ -226,14 +226,14 @@ pub mod channel {
     /// Create new channel
     pub fn create_channel() -> FidlResult<(u32, u32)> {
         // Phase 1: Return fake channel handles
-        // Phase 2: Create actual Zircon channel
+        // Phase 2: Create an actual XPARQ kernel channel
         Ok((100, 101))
     }
     
     /// Write message to channel
     pub fn write_message(channel: u32, data: &[u8]) -> FidlResult<()> {
         // Phase 1: Placeholder implementation
-        // Phase 2: Use Zircon channel write
+        // Phase 2: Use the XPARQ kernel channel write path
         println!("Writing {} bytes to channel {}", data.len(), channel);
         Ok(())
     }
@@ -241,7 +241,7 @@ pub mod channel {
     /// Read message from channel
     pub fn read_message(channel: u32) -> FidlResult<arrayvec::ArrayVec<u8, 1024>> {
         // Phase 1: Return empty message
-        // Phase 2: Use Zircon channel read
+        // Phase 2: Use the XPARQ kernel channel read path
         println!("Reading from channel {}", channel);
         Ok(arrayvec::ArrayVec::new())
     }
@@ -249,7 +249,7 @@ pub mod channel {
     /// Close channel
     pub fn close_channel(channel: u32) -> FidlResult<()> {
         // Phase 1: Placeholder implementation
-        // Phase 2: Use Zircon handle close
+        // Phase 2: Use XPARQ kernel handle close
         println!("Closing channel {}", channel);
         Ok(())
     }

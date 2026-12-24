@@ -1,7 +1,7 @@
 //! System Call Interface - Phase 1: OS & Kernel Foundations
 //! 
 //! This module defines the system call interface for XPARQ OS, following the
-//! Zircon model. System calls are the primary way userspace programs interact
+//! Zircon-inspired model. System calls are the primary way userspace programs interact
 //! with kernel services through the object-capability system.
 //! 
 //! Phase 1: Basic syscall definitions and dispatch

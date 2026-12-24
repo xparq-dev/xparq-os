@@ -1,5 +1,5 @@
 // XPARQ OS - Phase 01: OS & Kernel Foundations
-// Zircon object-capability security model implementation
+// XPARQ object-capability security model implementation (Zircon-inspired)
 // Provides capability-based access control for all kernel objects
 
 #![no_std]

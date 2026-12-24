@@ -1,6 +1,6 @@
 # XPARQ OS - Multi-Architecture Operating System
 # Phase 1 & 2: OS Foundations and Development Environment Setup
-# Based on Zircon Kernel with ARM and x86-64 support
+# Original Rust kernel inspired by Zircon/Fuchsia design concepts; ARM64 and x86-64 support
 
 [workspace]
 members = [

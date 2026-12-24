@@ -1,5 +1,5 @@
 # XPARQ OS Kernel - Phase 1: OS & Kernel Foundations
-# Zircon-based kernel with object-capability security model
+# Original XPARQ Rust kernel with a Zircon-inspired object-capability security model
 # no_std configuration for bare-metal execution
 
 [package]

@@ -4,13 +4,13 @@ This document describes the system architecture and design decisions for XPARQ O
 
 ## Overview
 
-XPARQ OS is built on the Zircon microkernel with a capability-based security model, supporting both ARM64 and x86-64 architectures from a single codebase.
+XPARQ OS uses an original Rust microkernel with a capability-based security model, supporting both ARM64 and x86-64 architectures from a single codebase. Its design is informed by Zircon/Fuchsia concepts; it does not vendor, fork, or link Google's upstream Zircon kernel.
 
 ## Core Architecture
 
 ### Kernel Foundation
 
-#### Zircon Microkernel
+#### XPARQ Microkernel
 - **Microkernel Design**: Minimal kernel with services in userspace
 - **Object-Capability Model**: All access through capabilities, not permissions
 - **Message Passing**: Asynchronous IPC via FIDL protocols

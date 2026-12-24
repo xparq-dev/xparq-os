@@ -1,6 +1,8 @@
 # XPARQ OS
 
-Multi-architecture operating system built on Zircon kernel with ARM and x86-64 support.
+Multi-architecture operating system with an original Rust kernel, inspired by Zircon/Fuchsia design concepts, supporting ARM64 and x86-64.
+
+> **Kernel provenance:** XPARQ OS does not vendor, fork, or link Google's upstream Zircon kernel. The kernel in `kernel/` is XPARQ's own Rust implementation. Zircon is a design reference for concepts such as object capabilities, handles, VMO/VMAR-style memory objects, and FIDL-style IPC.
 
 ## Start Here
 
@@ -29,14 +31,14 @@ If you are on a Unix-like environment, `make` targets are available as wrappers 
 
 ## Overview
 
-XPARQ OS is a modern operating system that combines the security and capabilities of Zircon kernel with cross-device synchronization and premium user experience.
+XPARQ OS is a modern operating system that combines a capability-based security model, informed by Zircon/Fuchsia design concepts, with cross-device synchronization and premium user experience.
 
 Current implementation status is tracked in `docs/implementation-status.md`.
 
 ### Key Features
 
 - **Multi-architecture**: ARM64 (mobile/embedded) and x86-64 (PC/workstation)
-- **Capability-based security**: Object-capability model from Zircon
+- **Capability-based security**: Object-capability model inspired by Zircon
 - **Cross-device sync**: Seamless state synchronization across devices
 - **Premium UI**: 120fps smooth animations with adaptive layouts
 - **AI integration**: On-device intelligence with privacy preservation
@@ -123,7 +125,7 @@ For x86-64, the runtime image is `build/x86-64/disk.img`.
 ## Development Phases
 
 ### Phase 1: OS & Kernel Foundations ✅
-- Zircon kernel study and customization
+- Zircon design study and original XPARQ kernel implementation
 - Object-capability security model implementation
 - Basic multi-architecture support
 - Display pipeline (VGA text/VBE framebuffer on x86-64)
@@ -188,7 +190,7 @@ For x86-64, the runtime image is `build/x86-64/disk.img`.
 ## Architecture
 
 ### Kernel
-- Based on Zircon microkernel
+- Original XPARQ microkernel written in Rust, with design concepts inspired by Zircon
 - Object-capability security model
 - Virtual Memory Objects (VMO) and VMAR regions
 - FIDL-based IPC

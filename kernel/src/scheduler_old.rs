@@ -1,7 +1,7 @@
 //! Scheduler - Phase 1: OS & Kernel Foundations
 //! 
 //! This module implements the thread scheduler for XPARQ OS, following the
-//! Zircon scheduler model. It provides preemptive multitasking with priority
+//! Zircon-inspired scheduler model. It provides preemptive multitasking with priority
 //! scheduling and fair CPU time allocation.
 //! 
 //! Phase 1: Basic scheduler structures and interfaces
@@ -14,7 +14,7 @@ use core::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 /// Thread priority levels - Phase 1: Basic priority system
 /// 
-/// Higher numbers = higher priority. This follows the Zircon priority model.
+/// Higher numbers = higher priority. This follows a Zircon-inspired priority model.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[repr(i32)]
 pub enum ThreadPriority {

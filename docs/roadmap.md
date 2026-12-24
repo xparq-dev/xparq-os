@@ -6,7 +6,7 @@ This document summarizes the development phases and milestones for XPARQ OS base
 
 | Phase | Title | Duration | Focus |
 |-------|-------|----------|-------|
-| 1 | OS & Kernel Foundations | 6-12 months | Zircon kernel, capability model, multi-arch basics |
+| 1 | OS & Kernel Foundations | 6-12 months | Original Rust kernel, Zircon-inspired capability model, multi-arch basics |
 | 2 | Dev Environment Multi-Arch | 3-6 months | Cross-compilation, bootloaders, FIDL protocols |
 | 3 | Hardware Abstraction Layer | 1-2 years | Drivers, display, input, connectivity, power |
 | 3.5 | PC Platform Layer | 6-12 months | Desktop mode, GPU compute, audio, security (x86-64 only) |
@@ -36,7 +36,7 @@ This document summarizes the development phases and milestones for XPARQ OS base
 ## Phase 2: Dev Environment Multi-Arch
 
 ### Tasks
-- Fork and customize Fuchsia source
+- Study Fuchsia/Zircon as a design reference; implement the XPARQ kernel in Rust
 - Study Zircon kernel internals
 - Create XPARQ component framework
 - Boot on ARM hardware
@@ -146,7 +146,7 @@ This document summarizes the development phases and milestones for XPARQ OS base
 ## Technical Architecture
 
 ### Kernel Foundation
-- **Base**: Zircon microkernel
+- **Base**: Original XPARQ Rust microkernel (Zircon-inspired design; no upstream Zircon code)
 - **Security**: Object-capability model
 - **Memory**: VMO (Virtual Memory Objects) + VMAR (Virtual Memory Address Regions)
 - **IPC**: FIDL-based inter-process communication

@@ -1,6 +1,6 @@
 //! XPARQ OS Kernel - Phase 1: OS & Kernel Foundations
 //! 
-//! This is the core kernel of XPARQ OS, built on Zircon's object-capability model.
+//! This is the core kernel of XPARQ OS, using a Zircon-inspired object-capability model.
 //! It provides the fundamental OS services including process management, memory
 //! management, and inter-process communication.
 //! 
