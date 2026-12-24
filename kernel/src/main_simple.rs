@@ -135,7 +135,7 @@ fn u32_to_hex(val: u32) -> [u8; 8] {
 pub fn timer_interrupt_handler() {
     unsafe { uart_puts(b"    -> [timer_irq] entered\n"); }
     // 1. Send EOI
-    crate::hal::x86_64::apic::timer_handler();
+    crate::hal::arch::apic::timer_handler();
 
     let cpu_id = crate::cpu::id::current_cpu_id();
 
@@ -179,7 +179,7 @@ pub fn timer_interrupt_handler() {
 #[no_mangle]
 pub fn resched_ipi_handler() {
     unsafe { uart_puts(b"    -> [resched_ipi] entered\n"); }
-    crate::hal::x86_64::apic::LocalApic::init(0xFEE00000).eoi();
+    crate::hal::arch::apic::LocalApic::init(0xFEE00000).eoi();
 
     let cpu_id = crate::cpu::id::current_cpu_id();
     let current_id_opt = crate::cpu::CPUS[cpu_id].lock().current_task;
@@ -208,7 +208,7 @@ pub fn resched_ipi_handler() {
 
 #[no_mangle]
 pub fn wake_ipi_handler() {
-    crate::hal::x86_64::apic::LocalApic::init(0xFEE00000).eoi();
+    crate::hal::arch::apic::LocalApic::init(0xFEE00000).eoi();
 }
 
 fn dbg_serial(msg: &[u8]) {
@@ -225,7 +225,7 @@ fn dbg_serial(msg: &[u8]) {
 pub fn gui_task_entry() {
     unsafe { uart_puts(b"[GUI] gui_task_entry started\n"); }
     use hal::display::DisplayDriver;
-    let mut display = hal::x86_64::display::X86Display::new();
+    let mut display = hal::arch::display::ArchDisplay::new();
     if display.init().is_ok() {
         unsafe { uart_puts(b"[GUI] display init OK\n"); }
         crate::desktop::DESKTOP_MANAGER.lock().init(&mut display);
@@ -301,15 +301,15 @@ pub extern "C" fn kernel_main() -> ! {
 
         // Initialize HAL
         uart_puts(b"[DEBUG] Calling init_arch_specific()\n");
-        if hal::x86_64::init_arch_specific().is_ok() {
+        if hal::arch::init_arch_specific().is_ok() {
             uart_puts(b"[DEBUG] init_arch_specific() OK\n");
 
             // Register input callbacks so keyboard/mouse IRQs route to kernel's INPUT_MANAGER
             {
                 use hal::input::InputDriver;
-                hal::x86_64::PS2_KEYBOARD.lock()
+                hal::arch::PS2_KEYBOARD.lock()
                     .set_event_callback(Some(crate::input::kernel_keyboard_callback));
-                hal::x86_64::PS2_MOUSE.lock()
+                hal::arch::PS2_MOUSE.lock()
                     .set_event_callback(Some(crate::input::kernel_mouse_callback));
             }
             uart_puts(b"[DEBUG] Input callbacks registered\n");
@@ -319,7 +319,7 @@ pub extern "C" fn kernel_main() -> ! {
             // can preserve privilege-transition frames, so the GUI worker may
             // not be scheduled before user-space init starts.
             {
-                let mut display_guard = hal::x86_64::DISPLAY.lock();
+                let mut display_guard = hal::arch::DISPLAY.lock();
                 if let Some(display) = display_guard.as_mut() {
                     if display.is_framebuffer() {
                         let mut desktop = crate::desktop::DESKTOP_MANAGER.lock();
@@ -333,7 +333,7 @@ pub extern "C" fn kernel_main() -> ! {
             #[cfg(feature = "gate1-test")]
             {
                 uart_puts(b"XPARQ_TEST:GATE1:INPUT_INJECTION_READY\n");
-                while !hal::x86_64::gate1_input_ready() {
+                while !hal::arch::gate1_input_ready() {
                     unsafe { core::arch::asm!("hlt") };
                 }
             }
@@ -407,7 +407,7 @@ pub extern "C" fn kernel_main() -> ! {
 
             unsafe {
                 crate::syscall::dispatcher::CPU_LOCAL.kernel_rsp = task.kernel_stack_top;
-                crate::hal::x86_64::gdt::set_kernel_stack(task.kernel_stack_top);
+                crate::hal::arch::gdt::set_kernel_stack(task.kernel_stack_top);
             }
 
             let mut cpu0 = crate::cpu::CPUS[0].lock();
@@ -418,9 +418,9 @@ pub extern "C" fn kernel_main() -> ! {
 
 
             uart_puts(b"[DEBUG] Registering IPI handlers\n");
-            hal::x86_64::idt::register_irq_handler(32, timer_interrupt_handler);
-            hal::x86_64::idt::register_irq_handler(0xF0, resched_ipi_handler);
-            hal::x86_64::idt::register_irq_handler(0xF1, wake_ipi_handler);
+            hal::arch::idt::register_irq_handler(32, timer_interrupt_handler);
+            hal::arch::idt::register_irq_handler(0xF0, resched_ipi_handler);
+            hal::arch::idt::register_irq_handler(0xF1, wake_ipi_handler);
 
             uart_puts(b"[XPARQ OS] Multitasking & SMP Enabled!\n");
             uart_puts(b"XPARQ_GUI:RUNNING\n");
@@ -430,7 +430,7 @@ pub extern "C" fn kernel_main() -> ! {
             if let Some(vol) = crate::storage::STORAGE_MANAGER.lock().volumes.first() {
                 if vol.fs_type == 0x0C || vol.fs_type == 0x0B { // FAT32
                     let mut buf = [0u8; 512];
-                    if let Some(storage) = hal::x86_64::STORAGE.lock().as_mut() {
+                    if let Some(storage) = hal::arch::STORAGE.lock().as_mut() {
                         use hal::storage::StorageDriver;
                         if storage.read(vol.device_id, vol.start_lba, &mut buf).is_ok() {
                             let bpb_ptr = buf.as_ptr() as *const xparq_hal::fs::fat32::Fat32Bpb;

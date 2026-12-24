@@ -56,18 +56,18 @@ impl TaskManager {
             
             task.stack_ptr = stack_ctx_ptr as u64;
             task.kernel_stack_top = stack_base + stack_size;
-            task.pml4_addr = xparq_hal::x86_64::paging::get_cr3(); // Inherit current CR3
+            task.pml4_addr = xparq_hal::arch::paging::get_cr3(); // Inherit current CR3
             task.state = TaskState::Ready;
 
             // Debug: verify entry and written RIP
             unsafe {
                 crate::uart_puts(b"[spawn_task] entry=");
-                crate::hal::x86_64::idt::df_print_hex(entry as u64);
+                crate::hal::arch::idt::df_print_hex(entry as u64);
                 crate::uart_puts(b"[spawn_task] stack_ptr=");
-                crate::hal::x86_64::idt::df_print_hex(task.stack_ptr);
+                crate::hal::arch::idt::df_print_hex(task.stack_ptr);
                 let written_rip = *((task.stack_ptr + 56) as *const u64);
                 crate::uart_puts(b"[spawn_task] written_rip=");
-                crate::hal::x86_64::idt::df_print_hex(written_rip);
+                crate::hal::arch::idt::df_print_hex(written_rip);
             }
 
             // Assign to CPU using Round Robin
@@ -166,11 +166,11 @@ impl TaskManager {
                     cpu.current_task = Some(next_id);
                     if task.pml4_addr != 0 {
                         // Switch Page Tables for Memory Isolation
-                        xparq_hal::x86_64::paging::set_cr3(task.pml4_addr);
+                        xparq_hal::arch::paging::set_cr3(task.pml4_addr);
                     }
                     unsafe {
                         crate::syscall::dispatcher::CPU_LOCAL.kernel_rsp = task.kernel_stack_top;
-                        crate::hal::x86_64::gdt::set_kernel_stack(task.kernel_stack_top);
+                        crate::hal::arch::gdt::set_kernel_stack(task.kernel_stack_top);
                     }
                     return task.stack_ptr;
                 }
@@ -183,11 +183,11 @@ impl TaskManager {
                 idle_task.state = TaskState::Running;
                 cpu.current_task = Some(idle_id);
                 if idle_task.pml4_addr != 0 {
-                    xparq_hal::x86_64::paging::set_cr3(idle_task.pml4_addr);
+                    xparq_hal::arch::paging::set_cr3(idle_task.pml4_addr);
                 }
                 unsafe {
                     crate::syscall::dispatcher::CPU_LOCAL.kernel_rsp = idle_task.kernel_stack_top;
-                    crate::hal::x86_64::gdt::set_kernel_stack(idle_task.kernel_stack_top);
+                    crate::hal::arch::gdt::set_kernel_stack(idle_task.kernel_stack_top);
                 }
                 return idle_task.stack_ptr;
             }

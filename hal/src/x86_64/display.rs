@@ -41,6 +41,10 @@ struct VbeModeInfo {
     _reserved1: [u8; 212],
 }
 
+/// Architecture-neutral name the kernel uses for the per-arch display type
+/// (ARM64 provides a stub `ArchDisplay` with the same inherent methods).
+pub type ArchDisplay = X86Display;
+
 /// Unified display driver that uses either VBE framebuffer or VGA text
 pub struct X86Display {
     inner: X86DisplayInner,

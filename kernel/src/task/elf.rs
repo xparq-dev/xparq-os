@@ -2,7 +2,7 @@
 // Minimal ELF64 Parser and Loader for User Space
 
 use crate::memory::mapper::Mapper;
-use xparq_hal::x86_64::paging::PageTableFlags;
+use xparq_hal::arch::paging::PageTableFlags;
 
 const ELF_MAGIC: [u8; 4] = [0x7F, b'E', b'L', b'F'];
 

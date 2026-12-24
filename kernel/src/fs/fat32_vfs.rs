@@ -54,7 +54,7 @@ impl FileSystem for Fat32Vfs {
         // However, list_directory returns an ArrayVec of Fat32File.
         unsafe { crate::uart_puts(b"    -> [fat32_vfs] acquiring hal_storage lock (1)\n"); }
         let storage_opt = {
-            let mut guard = xparq_hal::x86_64::STORAGE.lock();
+            let mut guard = xparq_hal::arch::STORAGE.lock();
             unsafe { crate::uart_puts(b"    -> [fat32_vfs] got hal_storage lock (1)\n"); }
             let ret = guard.take();
             unsafe { crate::uart_puts(b"    -> [fat32_vfs] about to drop guard (1)\n"); }
@@ -116,7 +116,7 @@ impl FileSystem for Fat32Vfs {
             // Restore storage!
             unsafe { crate::uart_puts(b"    -> [fat32_vfs] acquiring hal_storage lock (2)\n"); }
             {
-                let mut guard2 = xparq_hal::x86_64::STORAGE.lock();
+                let mut guard2 = xparq_hal::arch::STORAGE.lock();
                 unsafe { crate::uart_puts(b"    -> [fat32_vfs] got hal_storage lock (2)\n"); }
                 *guard2 = Some(hal_storage);
                 unsafe { crate::uart_puts(b"    -> [fat32_vfs] assigned Some(hal_storage)\n"); }
@@ -185,7 +185,7 @@ impl FileSystem for Fat32Vfs {
         // A full implementation would seek to offset.
         
         let storage_opt = {
-            let mut guard = xparq_hal::x86_64::STORAGE.lock();
+            let mut guard = xparq_hal::arch::STORAGE.lock();
             guard.take()
         };
         
@@ -202,7 +202,7 @@ impl FileSystem for Fat32Vfs {
             
             let res = self.fs.read_file(&mut hal_storage, self.device_id, &fake_file, buf);
             {
-                let mut guard = xparq_hal::x86_64::STORAGE.lock();
+                let mut guard = xparq_hal::arch::STORAGE.lock();
                 *guard = Some(hal_storage);
             }
             

@@ -6,7 +6,7 @@ pub mod dispatcher;
 pub fn init_syscalls() {
     // Configure STAR, LSTAR, SFMASK MSRs
     // Needs to be done per CPU, but for now we do it here
-    let mut syscall = xparq_hal::x86_64::syscall::SYSCALL_MANAGER.lock();
+    let mut syscall = xparq_hal::arch::syscall::SYSCALL_MANAGER.lock();
     extern "C" {
         fn syscall_entry();
     }

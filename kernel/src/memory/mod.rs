@@ -41,7 +41,7 @@ pub fn init() {
 
     unsafe { crate::uart_puts(b"  -> Mapping 16MB kernel\n"); }
     // 3. Identity map the kernel code and data (0x0 to 0x100_0000 -> 16MB)
-    use xparq_hal::x86_64::paging::PageTableFlags;
+    use xparq_hal::arch::paging::PageTableFlags;
     let flags = PageTableFlags::PRESENT | PageTableFlags::WRITABLE;
     mapper.map_range(0, 0, 4096, flags.clone()).expect("Failed to identity map Kernel"); // 4096 pages = 16MB
 
@@ -73,5 +73,5 @@ pub fn init() {
     *KERNEL_MAPPER.lock() = Some(mapper);
 
     // 5. Load CR3 to activate Virtual Memory!
-    xparq_hal::x86_64::paging::set_cr3(pml4_phys);
+    xparq_hal::arch::paging::set_cr3(pml4_phys);
 }

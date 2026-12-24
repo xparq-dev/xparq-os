@@ -223,6 +223,16 @@ pub mod arm64;
 #[cfg(target_arch = "x86_64")]
 pub mod x86_64;
 
+// Architecture-neutral name for the per-arch HAL surface. Kernel code uses
+// `hal::arch::*` so the same source compiles on both targets; on aarch64
+// the surface is currently stubs (see hal/src/arm64/mod.rs) and does not
+// imply ARM64 boot support.
+#[cfg(target_arch = "aarch64")]
+pub use arm64 as arch;
+
+#[cfg(target_arch = "x86_64")]
+pub use x86_64 as arch;
+
 // Re-export main traits for easy access
 pub use audio::{AudioDeviceInfo, AudioDriver, AudioError};
 pub use connectivity::{ConnectivityDeviceInfo, ConnectivityDriver, ConnectivityError};

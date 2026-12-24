@@ -2,7 +2,7 @@
 // Maps virtual addresses to physical addresses
 
 use crate::memory::frame::FRAME_ALLOCATOR;
-use xparq_hal::x86_64::paging::{PageTable, PageTableFlags, p4_index, p3_index, p2_index, p1_index};
+use xparq_hal::arch::paging::{PageTable, PageTableFlags, p4_index, p3_index, p2_index, p1_index};
 
 pub struct Mapper {
     pml4_addr: u64,
@@ -104,7 +104,7 @@ pub fn clone_kernel_pml4() -> Option<u64> {
         // Zero out the new PML4
         core::ptr::write_bytes(new_pml4_addr as *mut u8, 0, 4096);
 
-        let current_cr3 = xparq_hal::x86_64::paging::get_cr3();
+        let current_cr3 = xparq_hal::arch::paging::get_cr3();
         let current_pml4 = &*(current_cr3 as *const PageTable);
         let new_pml4 = &mut *(new_pml4_addr as *mut PageTable);
 

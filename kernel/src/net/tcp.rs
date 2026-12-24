@@ -255,7 +255,7 @@ impl TcpManager {
             our_mac, dst_mac, crate::net::ethernet::ETHERTYPE_IPV4, &ip_buf[0..ip_len], &mut eth_buf
         );
         
-        let mut e1000 = crate::hal::x86_64::e1000::E1000_DRIVER.lock();
+        let mut e1000 = crate::hal::arch::e1000::E1000_DRIVER.lock();
         let _ = e1000.send(&eth_buf[0..eth_len]);
     }
     

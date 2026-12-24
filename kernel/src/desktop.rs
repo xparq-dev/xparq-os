@@ -1,5 +1,5 @@
 // XPARQ OS - Phase 3.5 Desktop GUI
-use crate::hal::x86_64::display::X86Display;
+use crate::hal::arch::display::ArchDisplay;
 use crate::hal::input::{InputEvent, InputEventData};
 use crate::hal;
 
@@ -59,7 +59,7 @@ pub struct Window {
 }
 
 impl Window {
-    pub fn draw(&self, display: &mut X86Display) {
+    pub fn draw(&self, display: &mut ArchDisplay) {
         unsafe { dbg_serial(b"    [win] draw start\n"); }
         // Draw drop shadow
         if self.active {
@@ -78,7 +78,7 @@ impl Window {
                             if px < display.get_width() && py < display.get_height() {
                                 let alpha = 120 - (dist as u32 * 20); // 120, 100, 80, 60, 40, 20
                                 let bg = display.get_pixel(px, py);
-                                let blended = X86Display::alpha_blend(bg, shadow_color, alpha);
+                                let blended = ArchDisplay::alpha_blend(bg, shadow_color, alpha);
                                 display.set_pixel(px, py, blended);
                             }
                         }
@@ -89,9 +89,9 @@ impl Window {
 
         // Draw window frame
         let frame_color = if self.active {
-            X86Display::make_pixel(45, 45, 48) // Dark grey
+            ArchDisplay::make_pixel(45, 45, 48) // Dark grey
         } else {
-            X86Display::make_pixel(30, 30, 30) // Darker grey
+            ArchDisplay::make_pixel(30, 30, 30) // Darker grey
         };
 
         // Draw title bar
@@ -120,16 +120,16 @@ impl Window {
         // Draw title text
         let mut cx = self.x + 10;
         let cy = self.y + 2;
-        let text_color = X86Display::make_pixel(220, 220, 220);
+        let text_color = ArchDisplay::make_pixel(220, 220, 220);
         for byte in self.title.bytes() {
             display.draw_char(cx, cy, byte, text_color, frame_color);
             cx += 8;
         }
 
         // Draw buttons (Apple style: Close, Min, Max)
-        let close_color = X86Display::make_pixel(255, 95, 86); // Red
-        let min_color = X86Display::make_pixel(255, 189, 46); // Yellow
-        let max_color = X86Display::make_pixel(39, 201, 63); // Green
+        let close_color = ArchDisplay::make_pixel(255, 95, 86); // Red
+        let min_color = ArchDisplay::make_pixel(255, 189, 46); // Yellow
+        let max_color = ArchDisplay::make_pixel(39, 201, 63); // Green
 
         let btn_y = self.y + 5;
         let btn_radius = 5;
@@ -255,7 +255,7 @@ impl DesktopManager {
         }
     }
 
-    pub fn init(&mut self, display: &mut X86Display) {
+    pub fn init(&mut self, display: &mut ArchDisplay) {
         if self.initialized {
             return;
         }
@@ -292,7 +292,7 @@ impl DesktopManager {
             title: "XPARQ OS Terminal",
             content_buffer: [0; 4096],
             content_len: 0,
-            bg_color: X86Display::make_pixel(0, 0, 0),
+            bg_color: ArchDisplay::make_pixel(0, 0, 0),
             active: true,
             is_minimized: false,
             is_maximized: false,
@@ -310,7 +310,7 @@ impl DesktopManager {
             title: "System Monitor",
             content_buffer: [0; 4096],
             content_len: 0,
-            bg_color: X86Display::make_pixel(32, 32, 32),
+            bg_color: ArchDisplay::make_pixel(32, 32, 32),
             active: false,
             is_minimized: false,
             is_maximized: false,
@@ -564,7 +564,7 @@ impl DesktopManager {
         }
     }
 
-    pub fn draw(&mut self, display: &mut X86Display) {
+    pub fn draw(&mut self, display: &mut ArchDisplay) {
         if self.needs_redraw {
             display.clear_clip_rect();
             self.draw_internal(display);
@@ -590,7 +590,7 @@ impl DesktopManager {
         }
     }
     
-    fn draw_internal(&mut self, display: &mut X86Display) {
+    fn draw_internal(&mut self, display: &mut ArchDisplay) {
         unsafe { dbg_serial(b"  [draw_int] gradient start\n"); }
         let (clip_x, clip_y, clip_w, clip_h) = display.get_clip_rect().unwrap_or((0, 0, self.width, self.height));
         let max_y = (clip_y + clip_h).min(self.height);
@@ -603,7 +603,7 @@ impl DesktopManager {
             let r = 45 - ((35 * ratio) / 255) as u8;
             let g = 10 + ((10 * ratio) / 255) as u8;
             let b = 60;
-            let row_color = X86Display::make_pixel(r, g, b);
+            let row_color = ArchDisplay::make_pixel(r, g, b);
             for dx in clip_x..max_x {
                 display.set_pixel(dx, dy, row_color);
             }
@@ -627,8 +627,8 @@ impl DesktopManager {
         let dock_x = (self.width - dock_w) / 2;
         let dock_y = self.height - dock_h - 15;
         
-        let dock_bg_color = X86Display::make_pixel(30, 30, 30); // Dark grey base
-        let dock_border_color = X86Display::make_pixel(100, 100, 120);
+        let dock_bg_color = ArchDisplay::make_pixel(30, 30, 30); // Dark grey base
+        let dock_border_color = ArchDisplay::make_pixel(100, 100, 120);
 
         for dy in 0..dock_h {
             for dx in 0..dock_w {
@@ -645,10 +645,10 @@ impl DesktopManager {
                 let bg_pixel = display.get_pixel(px, py);
 
                 if dx == 0 || dy == 0 || dx == dock_w - 1 || dy == dock_h - 1 {
-                    let blended = X86Display::alpha_blend(bg_pixel, dock_border_color, 180);
+                    let blended = ArchDisplay::alpha_blend(bg_pixel, dock_border_color, 180);
                     display.set_pixel(px, py, blended);
                 } else {
-                    let blended = X86Display::alpha_blend(bg_pixel, dock_bg_color, 140);
+                    let blended = ArchDisplay::alpha_blend(bg_pixel, dock_bg_color, 140);
                     display.set_pixel(px, py, blended);
                 }
             }
@@ -656,13 +656,13 @@ impl DesktopManager {
 
         // Draw active indicators on dock
         let mut dock_item_x = dock_x + 10;
-        let text_color = X86Display::make_pixel(255, 255, 255);
+        let text_color = ArchDisplay::make_pixel(255, 255, 255);
         for win_opt in &self.windows {
             if let Some(win) = win_opt {
                 let indicator_color = if win.active {
-                    X86Display::make_pixel(0, 120, 215)
+                    ArchDisplay::make_pixel(0, 120, 215)
                 } else {
-                    X86Display::make_pixel(80, 80, 80)
+                    ArchDisplay::make_pixel(80, 80, 80)
                 };
 
                 // Draw button (rounded)
@@ -681,7 +681,7 @@ impl DesktopManager {
                         
                         // Active gets solid, inactive gets transparent
                         let alpha = if win.active { 200 } else { 100 };
-                        let blended = X86Display::alpha_blend(bg, indicator_color, alpha);
+                        let blended = ArchDisplay::alpha_blend(bg, indicator_color, alpha);
                         display.set_pixel(px, py, blended);
                     }
                 }
@@ -699,7 +699,7 @@ impl DesktopManager {
                 if win.active {
                     for dy in 0..3 {
                         for dx in 0..3 {
-                            display.set_pixel(dock_item_x + 38 + dx, dock_y + 35 + dy, X86Display::make_pixel(255, 255, 255));
+                            display.set_pixel(dock_item_x + 38 + dx, dock_y + 35 + dy, ArchDisplay::make_pixel(255, 255, 255));
                         }
                     }
                 }
@@ -709,7 +709,7 @@ impl DesktopManager {
         }
 
         // Draw Mouse Cursor (Crosshair for now)
-        let mouse_color = X86Display::make_pixel(255, 255, 255);
+        let mouse_color = ArchDisplay::make_pixel(255, 255, 255);
         for i in 0..10 {
             if self.mouse_x + i < self.width {
                 display.set_pixel(self.mouse_x + i, self.mouse_y, mouse_color);
@@ -762,7 +762,7 @@ pub fn pump_events_and_redraw() -> usize {
         processed += 1;
     }
 
-    let mut display_guard = crate::hal::x86_64::DISPLAY.lock();
+    let mut display_guard = crate::hal::arch::DISPLAY.lock();
     if let Some(display) = display_guard.as_mut() {
         let mut desktop = DESKTOP_MANAGER.lock();
         if desktop.needs_redraw || !desktop.dirty_rects.is_empty() {

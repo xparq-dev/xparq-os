@@ -43,7 +43,7 @@ impl NetworkManager {
         // Initialize E1000 Wrapper
         e1000::init();
         
-        let e1000 = hal::x86_64::e1000::E1000_DRIVER.lock();
+        let e1000 = hal::arch::e1000::E1000_DRIVER.lock();
         self.mac_address = e1000.get_info().mac_address;
         
         self.is_initialized = true;
@@ -54,7 +54,7 @@ impl NetworkManager {
             return;
         }
 
-        let mut e1000 = hal::x86_64::e1000::E1000_DRIVER.lock();
+        let mut e1000 = hal::arch::e1000::E1000_DRIVER.lock();
         let mut rx_buf = [0u8; 2048];
         let mut tx_buf = [0u8; 2048];
 

@@ -578,7 +578,7 @@ pub fn sys_execve(path_ptr: u64, path_len: u64) -> i64 {
     drop(alloc);
 
     let user_stack_vaddr = 0x8000_0000;
-    use xparq_hal::x86_64::paging::PageTableFlags;
+    use xparq_hal::arch::paging::PageTableFlags;
     let flags = PageTableFlags::PRESENT | PageTableFlags::WRITABLE | PageTableFlags::USER_ACCESSIBLE;
     
     let _ = mapper.map_page(user_stack_vaddr / 4096, stack_frames / 4096, flags);
@@ -850,7 +850,7 @@ pub fn sys_sendto(sockfd: i64, buf_ptr: u64, arg3: u64) -> i64 {
         &mut eth_buf,
     );
 
-    let mut e1000 = xparq_hal::x86_64::e1000::E1000_DRIVER.lock();
+    let mut e1000 = xparq_hal::arch::e1000::E1000_DRIVER.lock();
     use xparq_hal::connectivity::ConnectivityDriver;
     match e1000.send(&eth_buf[0..eth_len]) {
         Ok(n) => n as i64,

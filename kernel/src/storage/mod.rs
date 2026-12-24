@@ -37,7 +37,7 @@ impl StorageManager {
 
     fn scan_partitions(&mut self, device_id: u32) {
         let mut sector = [0u8; 512];
-        let mut storage_guard = hal::x86_64::STORAGE.lock();
+        let mut storage_guard = hal::arch::STORAGE.lock();
         let Some(storage) = storage_guard.as_mut() else { return; };
         if storage.read(device_id, 0, &mut sector).is_err() { return; }
         if sector[510] != 0x55 || sector[511] != 0xAA { return; }
@@ -68,7 +68,7 @@ impl StorageManager {
         
         let absolute_lba = vol.start_lba + lba_offset;
         
-        if let Some(storage) = hal::x86_64::STORAGE.lock().as_mut() {
+        if let Some(storage) = hal::arch::STORAGE.lock().as_mut() {
             if storage.read(vol.device_id, absolute_lba, buffer).is_ok() {
                 return Ok(());
             }

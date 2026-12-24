@@ -1,8 +1,8 @@
 // XPARQ OS - Phase 12: SMP Boot Flow
 // AP Startup logic and initialization
 
-use crate::hal::x86_64::apic::LOCAL_APIC;
-use crate::hal::x86_64::apic::sleep_ms;
+use crate::hal::arch::apic::LOCAL_APIC;
+use crate::hal::arch::apic::sleep_ms;
 use core::arch::global_asm;
 
 // We will embed a small 16-bit real mode trampoline that the AP starts at.
@@ -31,7 +31,7 @@ pub const TRAMPOLINE_PHYS_ADDR: u64 = 0x8000;
 /// Starts all Application Processors (APs) found in the system.
 pub fn start_aps() {
     unsafe {
-        let acpi_state = &*(&raw const crate::hal::x86_64::acpi::ACPI_STATE);
+        let acpi_state = &*(&raw const crate::hal::arch::acpi::ACPI_STATE);
         if !acpi_state.initialized {
             return;
         }
@@ -46,7 +46,7 @@ pub fn start_aps() {
                 core::ptr::copy_nonoverlapping(&TRAMPOLINE_START as *const u8, dest, trampoline_len);
 
                 // Setup shared arguments for APs (Page Tables, Segments)
-                let cr3 = crate::hal::x86_64::paging::get_cr3();
+                let cr3 = crate::hal::arch::paging::get_cr3();
                 core::ptr::write_volatile(&raw mut AP_PAGE_TABLE, cr3);
 
                 for apic_id_entry in &madt.lapics {
@@ -107,13 +107,13 @@ pub extern "C" fn ap_entry() -> ! {
     }
     
     let lapic_addr = 0xFEE00000; // Need to read from MADT really, but assume standard
-    let lapic = crate::hal::x86_64::apic::LocalApic::init(lapic_addr);
+    let lapic = crate::hal::arch::apic::LocalApic::init(lapic_addr);
     
     // Enable interrupt handling for this CPU
-    crate::hal::x86_64::idt::init();
+    crate::hal::arch::idt::init();
     
     // Setup GDT and TSS for this CPU
-    crate::hal::x86_64::gdt::init();
+    crate::hal::arch::gdt::init();
 
     lapic.init_timer();
 
