@@ -14,12 +14,17 @@ This document is a short, machine-readable handoff for the next AI agent or team
   scenario re-verified on Linux 2026-12-24 (`XPARQ_TEST:GATE1_PASS`).
 - **Phase 1/2 are NOT complete** by their written criteria (audit 2026-12-24:
   Phase 1 ~60%, Phase 2 ~25%, Phase 3 ~12%). README checkmarks were corrected.
-- **ARM64 kernel does not compile** (x86 asm throughout kernel); HAL builds for
-  aarch64 since the cfg-gate fix. Do not claim ARM64 support until it boots.
+- **ARM64 kernel compiles, does not boot** (Gate 1.5, 2026-12-24): kernel+HAL
+  pass `cargo check --target aarch64-unknown-none` via the `hal::arch` surface
+  with honest ARM64 stubs (Unsupported/no-op). There is no aarch64 `_start`,
+  linker script, PL011, VBAR, GIC, timer, or MMU yet. Do not claim ARM64
+  support until a QEMU virt boot marker passes in CI.
 - The authoritative kernel entrypoint is `kernel/src/main_simple.rs`; the canonical
   x86-64 boot sector is `bootloader/x86_64/src/boot.asm` (NASM), not the Rust
-  bootloader crate. `tools/build-x86_64.ps1` is the canonical runner (Windows);
-  `tools/windows/*` and `tools/*.sh` are legacy.
+  bootloader crate. `tools/build-x86_64.ps1` is the canonical Windows runner;
+  `tools/ci-linux.sh` is the canonical Linux/CI runner (check + host tests +
+  aarch64 compile gate + disk image + QEMU gate1 markers), run by
+  `.github/workflows/ci.yml` on push/PR. Other `tools/*.sh` are legacy.
 - `x86_64` runtime uses `build/x86-64/disk.img`.
 - Toolchain is pinned in `rust-toolchain.toml`; `Cargo.lock` is committed. Use
   `cargo check --locked`.
@@ -50,12 +55,26 @@ This document is a short, machine-readable handoff for the next AI agent or team
 
 ## Safe Next Steps (Gate 1.5: reproducible baseline + cleanup)
 
-1. Linux/CI canonical build+boot command (today only the PowerShell runner is canonical).
-2. Archive unreachable dead code in one reviewed commit; re-run Gate 0/1 scenarios.
-3. Decide ARM64: arch-abstraction work to make the kernel compile/boot, or drop the claim.
-4. Then: privilege-frame-compatible preemptive context switch (generic Ring 3
+1. ~~Linux/CI canonical build+boot command~~ Done 2026-12-24 (`tools/ci-linux.sh`
+   + GitHub Actions workflow; local run green to `GATE1_PASS`).
+2. ~~Archive unreachable dead code~~ Done 2026-12-24 (`experiments/archive/`).
+3. ARM64 boot smoke units: entry+linker+PL011 marker on QEMU virt, then
+   VBAR/GIC/timer/MMU/svc — each a small verified unit with serial markers in CI.
+4. Retire obsolete phase criteria (GN/Fuchsia fork) and decide FIDL keep-or-cut.
+5. Then: privilege-frame-compatible preemptive context switch (generic Ring 3
    preemption is not yet enabled), then Gate 2 demonstrator.
-5. **Keep the boot path stable** unless real bug is found.
+6. **Keep the boot path stable** unless real bug is found.
+
+## Standing Authorization (owner, 2026-12-24)
+
+แซค authorized continuous work per the project plan/phases without asking at
+every step: implement in small verifiable units, test before commit/push
+(SSH deploy key), audit each completed unit independently before the next
+(incremental audit: scope, claims vs evidence, regression baseline, dead
+code, warning delta, verdict recorded in `docs/implementation-status.md`),
+and report progress per unit. Escalate only for product-direction forks the
+plan does not settle, licensing, or spending. Claims must match evidence
+(compiles != boots != works on hardware).
 
 ## Do Not Assume
 

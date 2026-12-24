@@ -59,10 +59,25 @@ It is the source of truth for execution status and should be updated continuousl
 - Gate 1 core scenario rebuilt and booted on Linux/QEMU 8.2.2 (manual replication of
   the PowerShell image layout): serial log reached `XPARQ_TEST:GATE1_PASS` and
   `XPARQ_TEST:GATE1:EXIT_ENTERED`. QMP input/GUI scenarios were not re-run.
-- ARM64: HAL now compiles for `aarch64-unknown-none` after cfg-gating x86 port-I/O
-  asm; the kernel still does not compile for aarch64 (68 errors, x86 asm throughout).
-  ARM64 boot remains unverified. Phase completeness audit: Phase 1 ~60%, Phase 2 ~25%,
-  Phase 3 ~12% against written criteria; ~42% of Rust lines are unreachable dead code.
+- ARM64: HAL compiles for `aarch64-unknown-none` after cfg-gating x86 port-I/O
+  asm. Phase completeness audit: Phase 1 ~60%, Phase 2 ~25%, Phase 3 ~12%
+  against written criteria; ~42% of Rust lines were unreachable dead code
+  (archived to `experiments/archive/` the same day).
+
+## Gate 1.5 Progress + Audit Log (2026-12-24)
+
+Standing authorization (owner, 2026-12-24): continuous work per plan in small
+verified units; independent incremental audit per unit before the next;
+commit+push each unit; escalate only product-direction/license/spending forks.
+
+| Unit | Commits | Evidence | Independent audit verdict |
+|---|---|---|---|
+| Linux CI runner + GitHub Actions workflow | `2486cd2` | `tools/ci-linux.sh` green locally to `XPARQ_TEST:GATE1_PASS` (check `-Dstatic_mut_refs`, host tests 3/3, disk layout = PowerShell runner, 7/7 markers); YAML parsed. GitHub Actions run conclusion not yet verified (public API rate-limited at audit time) — do not claim hosted CI green until the run is checked | pass-with-notes (scope 2 files; notes: hosted run unverified, stale docs since fixed) |
+| ARM64 compile-gap (`hal::arch` + honest stubs + kernel asm cfg-gate) | `826b84d`, `cd97877` | aarch64 kernel check errors 67 -> 20 -> 0; `ci-linux.sh` green at both commits; x86 warning delta 0 (kernel 194 / HAL 102); ARM64 still does not boot (no entry/linker/PL011/VBAR/GIC/timer/MMU) | pass-with-notes (stub honesty findings fixed in the following unit; stale docs fixed) |
+
+Next units (architect note 2026-12-24): A1 ARM64 boot smoke (entry + linker
+script per arch + PL011 marker on QEMU virt + CI aarch64 build), then
+VBAR/GIC/timer/MMU/svc; retire GN/Fuchsia-fork criteria; FIDL keep-or-cut.
 
 ## Verification Snapshot (2026-08-11)
 

@@ -124,7 +124,7 @@ For x86-64, the runtime image is `build/x86-64/disk.img`.
 
 ## Development Phases
 
-### Phase 1: OS & Kernel Foundations (partial — x86-64 verified, ARM64 kernel does not build yet)
+### Phase 1: OS & Kernel Foundations (partial — x86-64 boot verified; ARM64 kernel compiles, does not boot yet)
 - Zircon design study and original XPARQ kernel implementation
 - Object-capability security model implementation
 - Basic multi-architecture support
@@ -135,7 +135,7 @@ For x86-64, the runtime image is `build/x86-64/disk.img`.
 - PCI enumeration
 - Audio (simple)
 
-### Phase 2: Dev Environment Multi-Arch (partial — x86-64 pipeline works; no CI, ARM64 boot unverified)
+### Phase 2: Dev Environment Multi-Arch (partial — x86-64 pipeline + Linux CI; ARM64 compile-only, boot unverified)
 - Cross-compilation pipeline
 - Architecture-specific bootloaders (NASM x86-64)
 - FIDL protocol definitions
