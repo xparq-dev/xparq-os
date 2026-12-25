@@ -71,7 +71,7 @@ This document is a short, machine-readable handoff for the next AI agent or team
 2. ~~Archive unreachable dead code~~ Done 2026-12-24 (`experiments/archive/`).
 3. ~~A1 ARM64 boot smoke; A2 VBAR/exception vectors (`brk`, EC=0x3c)~~
    Done 2026-12-24 (A1 `811032b`/`e0d4743`, audit pass-with-notes; A2
-   `d789840`/`757c1f7`, audit pending). Next A3 GIC, then
+   `d789840`/`757c1f7`; independent audit 2026-12-25 found+fixed x0-clobber in the vector entry stub, see implementation-status A2 row). Next A3 GIC, then
    timer/MMU/svc — each a small verified unit with serial markers in CI.
 4. Retire obsolete phase criteria (GN/Fuchsia fork) and decide FIDL keep-or-cut.
 5. Then: privilege-frame-compatible preemptive context switch (generic Ring 3

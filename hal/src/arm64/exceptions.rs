@@ -40,15 +40,17 @@ use super::uart;
 const EC_BRK_AARCH64: u64 = 0x3c;
 
 // SAFETY: this global asm defines only the vector table and the common
-// entry trampoline. Each 128-byte entry loads its index into x0 and
-// branches to the common path, which saves x0..x30 plus ELR_EL1/
+// entry trampoline. Each 128-byte entry allocates the 272-byte frame,
+// saves the original x0/x1 before loading the vector index into x0, and
+// branches to the common path, which saves x2..x30 plus ELR_EL1/
 // SPSR_EL1 on the current (EL1) stack, calls the Rust handler with
 // (vector, esr, elr, spsr), and — only when the handler reports the
 // expected `brk` — advances ELR_EL1 past the 4-byte `brk`, restores
-// every saved register, and `eret`s. The handler parks internally on
-// unexpected exceptions, so the trampoline never returns into a
-// faulting instruction. No other memory is touched; the 272-byte
-// frame fits the 64 KiB boot stack (kernel/linker-aarch64.ld).
+// every saved register (including original x0), and `eret`s. The
+// handler parks internally on unexpected exceptions, so the trampoline
+// never returns into a faulting instruction. No other memory is
+// touched; the 272-byte frame fits the 64 KiB boot stack
+// (kernel/linker-aarch64.ld).
 core::arch::global_asm!(
     r#"
     .section .text.vectors, "ax"
@@ -56,6 +58,8 @@ core::arch::global_asm!(
     .global xparq_exception_vectors
 xparq_exception_vectors:
     .macro XPARQ_VECTOR idx
+    sub sp, sp, #272
+    stp x0, x1, [sp, #0]
     mov x0, #\idx
     b xparq_exception_common
     .balign 128
@@ -78,8 +82,8 @@ xparq_exception_vectors:
     XPARQ_VECTOR 15
 
 xparq_exception_common:
-    sub sp, sp, #272
-    stp x0, x1, [sp, #0]
+    // Frame (272 bytes) and original x0/x1 were already saved by the
+    // vector entry stub; x0 currently holds the vector index.
     stp x2, x3, [sp, #16]
     stp x4, x5, [sp, #32]
     stp x6, x7, [sp, #48]
